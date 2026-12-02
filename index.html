@@ -279,7 +279,7 @@
         .an-table th:first-child, .an-table td:first-child { text-align: left; }
         .an-table th { color: #888; font-weight: normal; }
         .an-hbar { display: grid; grid-template-columns: 2.6em 1fr 5.6em; align-items: center; gap: 8px; margin: 5px 0; font-size: 0.8em; }
-        .an-hbar.wide { grid-template-columns: 5.4em 1fr 5.6em; } .an-hbar > span:first-child { white-space: nowrap; }
+        .an-hbar.wide { grid-template-columns: 6.8em 1fr 4.6em; } .an-hbar > span:first-child { white-space: nowrap; }
         .an-hbar .tr { background: #f0f0f0; border-radius: 4px; height: 14px; overflow: hidden; }
         .an-hbar .tr i { display: block; height: 100%; background: #8fb3c0; }
         .an-hbar.low .tr i { background: #e0a458; } .an-hbar.top .tr i { background: #3d7a8c; }
@@ -1285,7 +1285,59 @@
             + (tot6 ? SOURCES.map(n => { const v = s6[n] || 0; return `<div class="an-hbar wide"><span>${n}</span><div class="tr"><i style="width:${Math.round(v / tot6 * 100)}%"></i></div><span class="v">${v}名<br><small>今月 ${cur.src[n] || 0}名</small></span></div>`; }).join('')
             : `<p class="an-empty">まだ記録がありません。売上入力の「🆕 新規のお客様は、何で知った？」で、新しいお客様のきっかけをタップしてください。</p>`) + `</div>`;
 
-        body.innerHTML = html;
+        body.innerHTML = html + '<div class="an-card" id="an-access"><h4>🌐 ホームページのアクセス</h4><p class="an-empty">読み込み中…</p></div>';
+        loadAccess(prefix);
+    }
+
+
+    /* ===== ホームページのアクセス（スプレッドシートの「Access」シートから） ===== */
+    const MAIN_API = "https://script.google.com/macros/s/AKfycbzQRAhDa8-BhxaB6IqsQ-hTmkAYLlu_x-5VK44U20hibIarUrgLSGz7wmZDgPgFsQKD6g/exec";
+    const PAGE_NAMES = { 'main:index': 'トップ', 'main:menu': '料金', 'main:menu_food': 'フードメニュー', 'main:menu_cafe': 'Cafe Planのドリンク', 'main:menu_drink': 'Bar Planのドリンク', 'main:menu_drink_premium': 'プレミアムドリンク', 'main:menu_night': '夜のメニュー', 'main:menu_day': '昼のメニュー', 'main:news': 'お知らせ・ブログ', 'main:article_list': '記事の一覧', 'main:reserve': 'WEB予約', 'main:events': 'イベント', 'main:craft_day': 'クラフトの日', 'sub:index': 'サブページ' };
+    const accCache = {};
+    function hbars(obj, total, wide) {
+        const rows = Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 7);
+        if (!rows.length) return '<p class="an-empty">まだありません</p>';
+        const mx = rows[0][1] || 1;
+        return rows.map(([k, v]) => `<div class="an-hbar${wide ? ' wide' : ''}"><span style="overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><div class="tr"><i style="width:${Math.round(v / mx * 100)}%"></i></div><span class="v">${v}<small>${total ? ' ' + Math.round(v / total * 100) + '%' : ''}</small></span></div>`).join('');
+    }
+    async function loadAccess(prefix) {
+        const box = document.getElementById('an-access'); if (!box) return;
+        let pass = ''; try { pass = localStorage.getItem('sereness_inv_pass') || ''; } catch (e) {}
+        if (!pass) { box.innerHTML = '<h4>🌐 ホームページのアクセス</h4><p class="an-empty">「在庫」タブで合言葉を入れると、ここに表示されます。</p>'; return; }
+        let j = accCache[prefix];
+        if (!j) {
+            try {
+                const res = await fetch(MAIN_API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ type: 'pv_stats', pass, ym: prefix }) });
+                j = await res.json();
+            } catch (e) { j = { status: 'error', message: '読み込めませんでした' }; }
+            if (j.status === 'success') accCache[prefix] = j;
+        }
+        if (prefix !== monthPrefix() || !document.getElementById('an-access')) return;
+        if (j.status !== 'success' || !j.days) {
+            box.innerHTML = `<h4>🌐 ホームページのアクセス</h4><p class="an-empty">${j.status === 'success' || /type|未対応|unknown/i.test(j.message || '') || !j.message ? 'Apps Script の設定がまだです（設定すると、ここに訪問数が出ます）。' : esc(j.message)}</p>`;
+            return;
+        }
+        const dim = new Date(reportYear, reportMonth, 0).getDate(), days = [];
+        for (let d = 1; d <= dim; d++) { const k = `${prefix}-${pad(d)}`; days.push(j.days[k] || { pv: 0, uv: 0 }); }
+        const mx = Math.max(1, ...days.map(x => x.uv));
+        const src = Object.assign({}, j.src); delete src['サイト内'];
+        const srcTot = Object.values(src).reduce((a, b) => a + b, 0);
+        const pages = {}; Object.entries(j.pages || {}).forEach(([k, v]) => { const n = PAGE_NAMES[k] || k.replace(/^main:/, ''); pages[n] = (pages[n] || 0) + v; });
+        const c = j.clicks || {};
+        const resv = c['WEB予約'] || 0, tel = c['電話'] || 0;
+        box.innerHTML = `<h4>🌐 ホームページのアクセス（${reportMonth}月）</h4><p class="an-sub">メインとサブのホームページ。自分のスマホは ?notrack=1 で数えないようにできます</p>
+            <div class="an-kpis">
+                <div class="an-kpi"><span>見に来た人（訪問者）</span><b>${j.uv}人</b><small>1日平均 ${Math.round(j.uv / Math.max(1, days.filter((x, i) => i < (new Date().getMonth() + 1 === reportMonth && new Date().getFullYear() === reportYear ? new Date().getDate() : dim)).length) * 10) / 10}人</small></div>
+                <div class="an-kpi"><span>見られたページ数</span><b>${j.pv}</b><small>1人 ${j.uv ? Math.round(j.pv / j.uv * 10) / 10 : 0}ページ</small></div>
+                <div class="an-kpi"><span>「WEB予約」を押した</span><b>${resv}回</b><small>訪問者の ${j.uv ? Math.round(resv / j.uv * 100) : 0}%</small></div>
+                <div class="an-kpi"><span>「電話」を押した</span><b>${tel}回</b><small>インスタ ${c['インスタ'] || 0}・地図 ${c['地図'] || 0}・LINE ${c['LINE'] || 0}</small></div>
+            </div>
+            <p class="an-sub" style="margin-top:12px">毎日の訪問者</p>
+            <div class="an-bars" style="height:90px;gap:2px;padding-top:6px">${days.map(x => `<div><i style="width:80%;height:${Math.round(x.uv / mx * 100)}%"></i></div>`).join('')}</div>
+            <div class="an-lbls"><span style="text-align:left">1日</span><span>15日</span><span style="text-align:right">${dim}日</span></div>
+            <p class="an-sub" style="margin-top:12px">どこから来たか</p>${hbars(src, srcTot, true)}
+            <p class="an-sub" style="margin-top:12px">よく見られたページ</p>${hbars(pages, 0, true)}
+            <p class="an-sub" style="margin-top:12px">端末</p>${hbars(j.dev || {}, j.uv, true)}`;
     }
 
     let toastTimer = null;
