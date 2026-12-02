@@ -247,6 +247,49 @@
 
         /* ===== 在庫タブ（#section-inventory の中だけに効く） ===== */
         .tab-btn.active-inventory { background: #2f7d6d; color: white; border-color: #2f7d6d; }
+        .tab-btn.active-analysis { background: #3d7a8c; color: white; border-color: #3d7a8c; }
+        @media (max-width: 700px) { .tab-wrapper { display: grid; grid-template-columns: repeat(3, 1fr); } .tab-btn { min-width: 0; } }
+        /* 新規のきっかけ */
+        .src-box { margin-top: 14px; border: 1px solid #e3e3e3; border-radius: 8px; background: #fafafa; }
+        .src-box summary { padding: 11px 12px; font-weight: bold; font-size: 0.9em; color: #3d7a8c; cursor: pointer; }
+        .src-box summary small { color: #888; font-weight: normal; margin-left: 6px; }
+        .src-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 12px; }
+        .src-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 6px 8px; }
+        .src-item span { font-size: 0.85em; font-weight: bold; color: #555; white-space: nowrap; }
+        .src-item .st { display: flex; align-items: center; gap: 4px; }
+        .src-item button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #ccc; background: #fff; font-size: 1.1em; cursor: pointer; padding: 0; }
+        .src-item b { min-width: 18px; text-align: center; }
+        /* 分析タブ */
+        .an-card { background: #fff; border: 1px solid #e6e6e6; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+        .an-card h4 { margin: 0 0 4px; font-size: 1em; color: #3d7a8c; }
+        .an-card .an-sub { margin: 0 0 10px; font-size: 0.75em; color: #888; }
+        .an-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .an-kpi { background: #f6f9fa; border-radius: 8px; padding: 10px; }
+        .an-kpi span { display: block; font-size: 0.72em; color: #777; }
+        .an-kpi b { font-size: 1.15em; color: #333; }
+        .an-kpi small { display: block; font-size: 0.7em; color: #888; margin-top: 2px; }
+        .an-bars { display: flex; align-items: flex-end; gap: 6px; height: 130px; padding-top: 16px; border-bottom: 1px solid #ddd; }
+        .an-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+        .an-bars i { display: block; width: 70%; background: #8fb3c0; border-radius: 4px 4px 0 0; min-height: 2px; }
+        .an-bars > div.cur i { background: #3d7a8c; }
+        .an-bars em { font-style: normal; font-size: 0.62em; color: #555; white-space: nowrap; margin-bottom: 2px; }
+        .an-lbls { display: flex; gap: 6px; } .an-lbls span { flex: 1; text-align: center; font-size: 0.72em; color: #666; padding-top: 4px; }
+        .an-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.78em; }
+        .an-table th, .an-table td { padding: 6px 4px; border-bottom: 1px solid #f0f0f0; text-align: right; white-space: nowrap; }
+        .an-table th:first-child, .an-table td:first-child { text-align: left; }
+        .an-table th { color: #888; font-weight: normal; }
+        .an-hbar { display: grid; grid-template-columns: 2.6em 1fr 5.6em; align-items: center; gap: 8px; margin: 5px 0; font-size: 0.8em; }
+        .an-hbar.wide { grid-template-columns: 5.4em 1fr 5.6em; } .an-hbar > span:first-child { white-space: nowrap; }
+        .an-hbar .tr { background: #f0f0f0; border-radius: 4px; height: 14px; overflow: hidden; }
+        .an-hbar .tr i { display: block; height: 100%; background: #8fb3c0; }
+        .an-hbar.low .tr i { background: #e0a458; } .an-hbar.top .tr i { background: #3d7a8c; }
+        .an-hbar .v { text-align: right; color: #333; }
+        .an-hbar small { color: #999; }
+        .an-cmp-date { display: flex; align-items: center; gap: 8px; font-size: 0.85em; margin-bottom: 10px; }
+        .an-cmp-date input { margin: 0; padding: 6px 8px; width: auto; }
+        .an-up { color: #2e8b57; font-weight: bold; } .an-down { color: #d9534f; font-weight: bold; }
+        .an-note { font-size: 0.8em; color: #555; background: #fff8ec; border-radius: 6px; padding: 8px 10px; margin-top: 10px; line-height: 1.6; }
+        .an-empty { font-size: 0.85em; color: #999; padding: 8px 0; }
         #section-inventory { --ok: #3c763d; --warn: #c0392b; --line: #e6e1d8; --inv: #2f7d6d; }
         #section-inventory .inv-tabs { display: flex; gap: 6px; }
         #section-inventory .inv-tabs button { flex: 1; padding: 9px 4px; border: 1px solid var(--inv); background: #fff; color: var(--inv); border-radius: 6px; font-weight: bold; font-size: 0.85em; cursor: pointer; position: relative; }
@@ -328,6 +371,7 @@
         <button class="tab-btn active-sales" id="tab-sales" onclick="switchTab('sales')">売上入力</button>
         <button class="tab-btn" id="tab-purchase" onclick="switchTab('purchase')">仕入入力</button>
         <button class="tab-btn" id="tab-report" onclick="switchTab('report')">レポート</button>
+        <button class="tab-btn" id="tab-analysis" onclick="switchTab('analysis')">分析</button>
         <button class="tab-btn" id="tab-calendar" onclick="switchTab('calendar')">目標カレンダー</button>
         <button class="tab-btn" id="tab-inventory" onclick="switchTab('inventory')">在庫</button>
     </div>
@@ -364,6 +408,7 @@
                     <div class="input-group" style="flex:1"><input type="text" pattern="[0-9]*" inputmode="numeric" id="sales-amount" placeholder="売上金額" oninput="calcTotal('sales')" style="font-size:1.3em; margin-top:0"></div>
                 </div>
             </div>
+            <details class="src-box" id="src-box"><summary>🆕 新規のお客様は、何で知った？（任意）<small id="src-sum"></small></summary><div class="src-grid" id="src-grid"></div></details>
             <span id="sales-total" hidden></span>
             <label>メモ（任意）</label>
             <input type="text" id="sales-note" placeholder="例：〇〇様ご来店 など">
@@ -444,6 +489,13 @@
                 <div class="history-col col-sales"><h4>売上履歴 <small id="count-sales"></small></h4><div class="history-list" id="history-sales-container"></div></div>
                 <div class="history-col col-purchase"><h4>仕入履歴 <small id="count-purchase"></small></h4><div class="history-list" id="history-purchase-container"></div></div>
             </div>
+        </div>
+
+        <div id="section-analysis" style="display: none;">
+            <div class="summary-box" style="margin-bottom: 12px; padding: 12px;">
+                <div class="summary-month" style="margin-bottom: 0; justify-content: center; gap: 15px;"><button onclick="changeMonth(-1)">＜</button><span id="an-month">2026年 12月</span><button onclick="changeMonth(1)">＞</button></div>
+            </div>
+            <div id="analysis-body"></div>
         </div>
 
         <div id="section-calendar" style="display: none;">
@@ -663,7 +715,7 @@
         });
     }
 
-    function renderAll() { renderReport(); renderCalendar(); renderTodayStatus(); }
+    function renderAll() { renderReport(); renderCalendar(); renderTodayStatus(); renderAnalysis(); }
 
     /* ===== タブと画面の並び ===== */
     const isWide = () => window.matchMedia('(min-width: 960px)').matches;
@@ -676,12 +728,13 @@
     function applyLayout() {
         const wide = isWide();
         const shown = (t) => wide ? (t === inputTab || t === viewTab) : t === activeTab;
-        ['sales', 'purchase', 'report', 'calendar', 'inventory'].forEach(t => {
+        ['sales', 'purchase', 'report', 'analysis', 'calendar', 'inventory'].forEach(t => {
             document.getElementById(`section-${t}`).style.display = shown(t) ? 'block' : 'none';
             document.getElementById(`tab-${t}`).className = 'tab-btn' + (shown(t) ? ` active-${t}` : '');
         });
         if (shown('report')) renderReport();
         if (shown('calendar')) renderCalendar();
+        if (shown('analysis')) renderAnalysis();
         if (shown('inventory')) Inv.open();
     }
 
@@ -721,6 +774,7 @@
         if (type === 'sales') {
             document.getElementById('sales-male').value = 0; document.getElementById('sales-female').value = 0;
             document.getElementById('sales-amount').value = '';
+            setSources({});
         } else {
             document.getElementById('purchase-items').innerHTML = '';
             addItemRow('purchase');
@@ -763,6 +817,7 @@
             const male = num('sales-male'), female = num('sales-female');
             if (male) items.push({ name: '男性', price: 0, qty: male });
             if (female) items.push({ name: '女性', price: 0, qty: female });
+            srcVals.forEach((v, k) => { if (v) items.push({ name: '新規:' + SOURCES[k], price: 0, qty: v }); });
         } else document.querySelectorAll(`#${type}-items .item-row`).forEach(r => {
             const n = r.querySelector('.i-name').value.trim();
             const p = parseInt(r.querySelector('.i-price').value) || 0;
@@ -1005,6 +1060,7 @@
     function recCard(r) {
         const items = (r.items || []).filter(i => i && (i.name || i.price));
         const itemsText = items.map(i => (r.type === 'sales' && (i.name === '男性' || i.name === '女性')) ? `${i.name}${i.qty}名`
+            : (r.type === 'sales' && /^新規:/.test(i.name)) ? `🆕${esc(i.name.slice(3))}${i.qty}名`
             : `${esc(i.name)} ${yen(i.price)}×${i.qty}`).join('・');
         const extra = [r.shipping ? `送料等 +${yen(r.shipping)}` : '', r.discount ? `割引 -${yen(r.discount)}` : ''].filter(Boolean).join('・');
         const sub = [itemsText, extra, r.note ? '📝 ' + esc(r.note) : ''].filter(Boolean).join('　');
@@ -1073,6 +1129,7 @@
             let male = 0, female = 0;
             (r.items || []).forEach(i => { const q = Number(i.qty) || 0; if (/男/.test(i.name)) male += q; else if (/女/.test(i.name)) female += q; });
             document.getElementById('sales-male').value = male; document.getElementById('sales-female').value = female;
+            setSources(srcOf(r));
             document.getElementById('sales-amount').value = r.amount || '';
         } else {
             const cont = document.getElementById('purchase-items'); cont.innerHTML = '';
@@ -1103,7 +1160,117 @@
         if (wasEditing) { resetForm('sales'); resetForm('purchase'); }
     }
 
-    function changeMonth(offset) { resetHistoryLimit(); reportMonth += offset; if (reportMonth < 1) { reportMonth = 12; reportYear--; } else if (reportMonth > 12) { reportMonth = 1; reportYear++; } renderReport(); renderCalendar(); }
+    function changeMonth(offset) { resetHistoryLimit(); reportMonth += offset; if (reportMonth < 1) { reportMonth = 12; reportYear--; } else if (reportMonth > 12) { reportMonth = 1; reportYear++; } renderReport(); renderCalendar(); renderAnalysis(); }
+
+    /* ===== 新規のお客様のきっかけ ===== */
+    const SOURCES = ['Google', 'インスタ', '紹介', '通りがかり', 'その他'];
+    let srcVals = SOURCES.map(() => 0);
+    function srcOf(r) { const o = {}; (r.items || []).forEach(i => { if (/^新規:/.test(i.name)) o[i.name.slice(3)] = (o[i.name.slice(3)] || 0) + (Number(i.qty) || 0); }); return o; }
+    function renderSources() {
+        const g = document.getElementById('src-grid'); if (!g) return;
+        g.innerHTML = SOURCES.map((n, k) => `<div class="src-item"><span>${n}</span><div class="st"><button type="button" onclick="stepSrc(${k},-1)" aria-label="${n}を1人減らす">−</button><b>${srcVals[k]}</b><button type="button" onclick="stepSrc(${k},1)" aria-label="${n}を1人増やす">＋</button></div></div>`).join('');
+        const t = srcVals.reduce((a, b) => a + b, 0);
+        document.getElementById('src-sum').textContent = t ? `新規 ${t}名` : '';
+    }
+    function stepSrc(k, d) { srcVals[k] = Math.max(0, srcVals[k] + d); renderSources(); }
+    function setSources(o) { srcVals = SOURCES.map(n => o[n] || 0); renderSources(); if (srcVals.some(Boolean)) document.getElementById('src-box').open = true; }
+    document.addEventListener('DOMContentLoaded', renderSources);
+
+    /* ===== 分析タブ ===== */
+    const WD = ['日', '月', '火', '水', '木', '金', '土'];
+    function pplOf(r) { let m = 0, f = 0; (r.items || []).forEach(i => { if (/^新規:/.test(i.name)) return; const q = Number(i.qty) || 0; if (/男/.test(i.name)) m += q; else if (/女/.test(i.name)) f += q; }); return { m, f }; }
+    const salesRecs = () => allLedgerData.filter(r => r.type === 'sales');
+    function statsOf(recs) {
+        const st = { sales: 0, m: 0, f: 0, days: new Set(), src: {} };
+        recs.forEach(r => { st.sales += r.amount; const p = pplOf(r); st.m += p.m; st.f += p.f; st.days.add(r.date); const s = srcOf(r); Object.keys(s).forEach(k => st.src[k] = (st.src[k] || 0) + s[k]); });
+        st.ppl = st.m + st.f; st.unit = st.ppl ? Math.round(st.sales / st.ppl) : 0; st.nd = st.days.size;
+        return st;
+    }
+    function ymOffset(y, m, off) { const d = new Date(y, m - 1 + off, 1); return [d.getFullYear(), d.getMonth() + 1]; }
+    const short = (v) => v >= 10000 ? (Math.round(v / 1000) / 10) + '万' : v.toLocaleString();
+    function renderAnalysis() {
+        const body = document.getElementById('analysis-body'); if (!body) return;
+        document.getElementById('an-month').textContent = `${reportYear}年 ${reportMonth}月`;
+        const prefix = monthPrefix(), all = salesRecs();
+        const cur = statsOf(all.filter(r => r.date.startsWith(prefix)));
+        let html = '';
+
+        // ① 今月のペース
+        const dim = new Date(reportYear, reportMonth, 0).getDate();
+        const now = new Date(), isCur = now.getFullYear() === reportYear && now.getMonth() + 1 === reportMonth;
+        const mTarget = monthlyTargetFor(prefix);
+        let pace = '';
+        if (isCur) {
+            const el = now.getDate(), remain = dim - el;
+            const fc = Math.round(cur.sales / Math.max(1, el) * dim);
+            pace = `<div class="an-kpi"><span>このペースだと（着地予想）</span><b>${yen(fc)}</b><small>${el}日目 / ${dim}日</small></div>`;
+            if (mTarget > 0) {
+                const left = Math.max(0, mTarget - cur.sales);
+                pace += `<div class="an-kpi"><span>目標まで</span><b>${left ? yen(left) : '達成！🎉'}</b><small>${left && remain ? `残り${remain}日 → 1日 ${yen(Math.ceil(left / remain))}` : `目標 ${yen(mTarget)}`}</small></div>`;
+            } else pace += `<div class="an-kpi"><span>目標まで</span><b>-</b><small>「レポート」で月の目標を設定</small></div>`;
+        }
+        html += `<div class="an-card"><h4>📌 ${reportMonth}月のまとめ</h4><p class="an-sub">売上はすべての区分、人数は入力した来店人数から計算</p><div class="an-kpis">
+            <div class="an-kpi"><span>売上</span><b>${yen(cur.sales)}</b><small>記録 ${cur.nd}日</small></div>
+            <div class="an-kpi"><span>来店人数</span><b>${cur.ppl}名</b><small>男性 ${cur.m}・女性 ${cur.f}</small></div>
+            <div class="an-kpi"><span>客単価（1人あたり）</span><b>${cur.unit ? yen(cur.unit) : '-'}</b><small>売上 ÷ 来店人数</small></div>
+            <div class="an-kpi"><span>1日の平均</span><b>${cur.nd ? yen(Math.round(cur.sales / cur.nd)) : '-'}</b><small>${cur.nd ? Math.round(cur.ppl / cur.nd * 10) / 10 + '名 / 日' : ''}</small></div>
+            ${pace}</div></div>`;
+
+        // ② 6か月の推移
+        const months = []; for (let k = -5; k <= 0; k++) { const [y, m] = ymOffset(reportYear, reportMonth, k); const pf = `${y}-${pad(m)}`; months.push({ y, m, st: statsOf(all.filter(r => r.date.startsWith(pf))) }); }
+        const maxS = Math.max(1, ...months.map(x => x.st.sales));
+        html += `<div class="an-card"><h4>📈 6か月の推移</h4><p class="an-sub">売上の棒グラフ（右がいちばん新しい月）</p>
+            <div class="an-bars">${months.map((x, k) => `<div class="${k === 5 ? 'cur' : ''}"><em>${x.st.sales ? short(x.st.sales) : ''}</em><i style="height:${Math.round(x.st.sales / maxS * 100)}%"></i></div>`).join('')}</div>
+            <div class="an-lbls">${months.map(x => `<span>${x.m}月</span>`).join('')}</div>
+            <table class="an-table"><tr><th>月</th><th>売上</th><th>人数</th><th>客単価</th><th>男:女</th></tr>
+            ${months.slice().reverse().map(x => `<tr><td>${x.y !== reportYear ? x.y + '/' : ''}${x.m}月</td><td>${yen(x.st.sales)}</td><td>${x.st.ppl}名</td><td>${x.st.unit ? yen(x.st.unit) : '-'}</td><td>${x.st.ppl ? x.st.m + ':' + x.st.f : '-'}</td></tr>`).join('')}</table></div>`;
+
+        // ③ 曜日別（直近3か月・店舗のみ）
+        const [sy, sm] = ymOffset(reportYear, reportMonth, -2), from = `${sy}-${pad(sm)}-01`, to = `${prefix}-31`;
+        const byDay = {}; all.filter(r => r.category === '店舗' && r.date >= from && r.date <= to).forEach(r => { const d = byDay[r.date] || (byDay[r.date] = { s: 0, p: 0 }); d.s += r.amount; const p = pplOf(r); d.p += p.m + p.f; });
+        const wd = WD.map(() => ({ s: 0, p: 0, n: 0 })); Object.keys(byDay).forEach(d => { const w = new Date(d + 'T00:00:00').getDay(); wd[w].s += byDay[d].s; wd[w].p += byDay[d].p; wd[w].n++; });
+        const avg = wd.map(x => x.n ? Math.round(x.s / x.n) : null), valid = avg.filter(v => v !== null);
+        if (valid.length) {
+            const mx = Math.max(1, ...valid), lo = Math.min(...valid), hi = Math.max(...valid);
+            const order = [1, 2, 3, 4, 5, 6, 0];
+            html += `<div class="an-card"><h4>📅 曜日ごとの1日平均</h4><p class="an-sub">${sm}月〜${reportMonth}月・区分「店舗」の記録だけ</p>
+                ${order.map(w => avg[w] === null ? `<div class="an-hbar"><span>${WD[w]}</span><div class="tr"></div><span class="v"><small>記録なし</small></span></div>`
+                : `<div class="an-hbar${avg[w] === lo && valid.length > 1 ? ' low' : avg[w] === hi ? ' top' : ''}"><span>${WD[w]}</span><div class="tr"><i style="width:${Math.round(avg[w] / mx * 100)}%"></i></div><span class="v">${yen(avg[w])}<br><small>${Math.round(wd[w].p / wd[w].n * 10) / 10}名・${wd[w].n}日</small></span></div>`).join('')}
+                <p class="an-note">🟧 いちばん少ない曜日に、イベントや投稿を集めると効果が出やすいです。</p></div>`;
+        }
+
+        // ④ 前と後の比較（料金改定など）
+        let cd = '2026-12-10'; try { cd = localStorage.getItem('ledger_cmpDate') || cd; } catch (e) {}
+        const cdD = new Date(cd + 'T00:00:00'), today = new Date(todayStr + 'T00:00:00');
+        const span = Math.min(60, Math.round((today - cdD) / 864e5) + 1);
+        let cmp = '';
+        if (span < 1) cmp = `<p class="an-empty">この日から記録がたまると、前と後を比べられます。</p>`;
+        else {
+            const shift = (n) => ymd(new Date(cdD.getTime() + n * 864e5));
+            const aft = statsOf(all.filter(r => r.date >= cd && r.date <= shift(span - 1)));
+            const bef = statsOf(all.filter(r => r.date >= shift(-span) && r.date < cd));
+            const row = (lab, b, a, fmt) => { const d = a - b, c = !b ? '' : d > 0 ? 'an-up' : d < 0 ? 'an-down' : ''; return `<tr><td>${lab}</td><td>${fmt(b)}</td><td>${fmt(a)}</td><td class="${c}">${b ? (d >= 0 ? '+' : '') + Math.round(d / b * 100) + '%' : '-'}</td></tr>`; };
+            const per = (st, k) => st.nd ? Math.round(st[k] / st.nd * 10) / 10 : 0;
+            cmp = `<table class="an-table"><tr><th></th><th>前の${span}日</th><th>後の${span}日</th><th>変化</th></tr>
+                ${row('1日の売上', bef.nd ? Math.round(bef.sales / bef.nd) : 0, aft.nd ? Math.round(aft.sales / aft.nd) : 0, yen)}
+                ${row('1日の男性', per(bef, 'm'), per(aft, 'm'), v => v + '名')}
+                ${row('1日の女性', per(bef, 'f'), per(aft, 'f'), v => v + '名')}
+                ${row('客単価', bef.unit, aft.unit, yen)}
+                ${row('記録した日', bef.nd, aft.nd, v => v + '日')}</table>`;
+        }
+        html += `<div class="an-card"><h4>⚖️ 前と後をくらべる</h4><p class="an-sub">料金改定や新メニューの効果を見る。基準の日の前と後を、同じ日数でくらべます（最大60日）</p>
+            <div class="an-cmp-date"><span>基準の日</span><input type="date" value="${cd}" onchange="try{localStorage.setItem('ledger_cmpDate',this.value)}catch(e){};renderAnalysis()"></div>${cmp}</div>`;
+
+        // ⑤ 新規のきっかけ
+        const s6 = {}; months.forEach(x => Object.keys(x.st.src).forEach(k => s6[k] = (s6[k] || 0) + x.st.src[k]));
+        const tot6 = Object.values(s6).reduce((a, b) => a + b, 0), totC = Object.values(cur.src).reduce((a, b) => a + b, 0);
+        html += `<div class="an-card"><h4>🆕 新規のお客様のきっかけ</h4><p class="an-sub">売上入力の「何で知った？」から集計（${reportMonth}月 ${totC}名／6か月 ${tot6}名）</p>`
+            + (tot6 ? SOURCES.map(n => { const v = s6[n] || 0; return `<div class="an-hbar wide"><span>${n}</span><div class="tr"><i style="width:${Math.round(v / tot6 * 100)}%"></i></div><span class="v">${v}名<br><small>今月 ${cur.src[n] || 0}名</small></span></div>`; }).join('')
+            : `<p class="an-empty">まだ記録がありません。売上入力の「🆕 新規のお客様は、何で知った？」で、新しいお客様のきっかけをタップしてください。</p>`) + `</div>`;
+
+        body.innerHTML = html;
+    }
+
     let toastTimer = null;
     function showToast(m) { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 2000); }
 </script>
