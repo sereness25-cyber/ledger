@@ -662,7 +662,7 @@
     // Apps Script に届いたら成功（届かなかったら端末に残して、あとで送り直す）
     async function postGas(payload) {
         try {
-            await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(payload) });
+            await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ pass: ledgerPass() }, payload)) });
             return true;
         } catch (e) { return false; }
     }
@@ -697,11 +697,28 @@
         return list;
     }
 
+    // 合言葉（在庫と同じ。この端末に一度入れれば、帳簿と在庫の両方で使えます）
+    const LPASS_KEY = 'sereness_inv_pass';
+    function ledgerPass() { try { return localStorage.getItem(LPASS_KEY) || ''; } catch (e) { return ''; } }
+    function showLedgerLogin(msg) {
+        const ov = document.getElementById('loading-overlay');
+        ov.innerHTML = '🔒 合言葉を入れてください<span class="sub">在庫と同じ合言葉です</span>'
+            + '<input type="password" id="ledger-pass" autocomplete="current-password" style="max-width:240px;margin-top:14px;text-align:center;font-size:16px">'
+            + '<button onclick="submitLedgerPass()">ひらく</button><span class="sub" style="color:#d9534f">' + (msg || '') + '</span>';
+        ov.style.display = 'flex';
+        const i = document.getElementById('ledger-pass'); i.focus(); i.onkeydown = (e) => { if (e.key === 'Enter') submitLedgerPass(); };
+    }
+    function submitLedgerPass() {
+        const v = document.getElementById('ledger-pass').value.trim(); if (!v) return;
+        try { localStorage.setItem(LPASS_KEY, v); } catch (e) {}
+        loadLedgerData();
+    }
     function loadLedgerData() {
         const ov = document.getElementById('loading-overlay');
         ov.innerHTML = 'データを同期中...<span class="sub">(少々お待ちください)</span>';
         ov.style.display = 'flex';
-        fetch(GAS_URL).then(res => res.json()).then(data => {
+        fetch(GAS_URL + '?pass=' + encodeURIComponent(ledgerPass())).then(res => res.json()).then(data => {
+            if (data && data.status === 'error' && /合言葉/.test(data.message || '')) return showLedgerLogin(ledgerPass() ? '合言葉が違います' : '');
             allLedgerData = applyPending((data.ledger || []).map(r => {
                 if (r.date && String(r.date).includes('T')) r.date = ymd(new Date(r.date));
                 r.amount = Number(r.amount) || 0;
@@ -1227,13 +1244,13 @@
 
         // ③ 曜日別（直近3か月・店舗のみ）
         const [sy, sm] = ymOffset(reportYear, reportMonth, -2), from = `${sy}-${pad(sm)}-01`, to = `${prefix}-31`;
-        const byDay = {}; all.filter(r => r.category === '店舗' && r.date >= from && r.date <= to).forEach(r => { const d = byDay[r.date] || (byDay[r.date] = { s: 0, p: 0 }); d.s += r.amount; const p = pplOf(r); d.p += p.m + p.f; });
+        const byDay = {}; all.filter(r => r.category !== 'イベント' && r.category !== 'Uber' && r.date >= from && r.date <= to).forEach(r => { const d = byDay[r.date] || (byDay[r.date] = { s: 0, p: 0 }); d.s += r.amount; const p = pplOf(r); d.p += p.m + p.f; });
         const wd = WD.map(() => ({ s: 0, p: 0, n: 0 })); Object.keys(byDay).forEach(d => { const w = new Date(d + 'T00:00:00').getDay(); wd[w].s += byDay[d].s; wd[w].p += byDay[d].p; wd[w].n++; });
         const avg = wd.map(x => x.n ? Math.round(x.s / x.n) : null), valid = avg.filter(v => v !== null);
         if (valid.length) {
             const mx = Math.max(1, ...valid), lo = Math.min(...valid), hi = Math.max(...valid);
             const order = [1, 2, 3, 4, 5, 6, 0];
-            html += `<div class="an-card"><h4>📅 曜日ごとの1日平均</h4><p class="an-sub">${sm}月〜${reportMonth}月・区分「店舗」の記録だけ</p>
+            html += `<div class="an-card"><h4>📅 曜日ごとの1日平均</h4><p class="an-sub">${sm}月〜${reportMonth}月・イベントとUberは除く</p>
                 ${order.map(w => avg[w] === null ? `<div class="an-hbar"><span>${WD[w]}</span><div class="tr"></div><span class="v"><small>記録なし</small></span></div>`
                 : `<div class="an-hbar${avg[w] === lo && valid.length > 1 ? ' low' : avg[w] === hi ? ' top' : ''}"><span>${WD[w]}</span><div class="tr"><i style="width:${Math.round(avg[w] / mx * 100)}%"></i></div><span class="v">${yen(avg[w])}<br><small>${Math.round(wd[w].p / wd[w].n * 10) / 10}名・${wd[w].n}日</small></span></div>`).join('')}
                 <p class="an-note">🟧 いちばん少ない曜日に、イベントや投稿を集めると効果が出やすいです。</p></div>`;
