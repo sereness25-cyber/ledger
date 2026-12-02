@@ -1327,7 +1327,7 @@
         const resv = c['WEB予約'] || 0, tel = c['電話'] || 0;
         box.innerHTML = `<h4>🌐 ホームページのアクセス（${reportMonth}月）</h4><p class="an-sub">メインとサブのホームページ。自分のスマホは ?notrack=1 で数えないようにできます</p>
             <div class="an-kpis">
-                <div class="an-kpi"><span>見に来た人（訪問者）</span><b>${j.uv}人</b><small>1日平均 ${Math.round(j.uv / Math.max(1, days.filter((x, i) => i < (new Date().getMonth() + 1 === reportMonth && new Date().getFullYear() === reportYear ? new Date().getDate() : dim)).length) * 10) / 10}人</small></div>
+                <div class="an-kpi"><span>見に来た人（訪問者）</span><b>${j.uv}人</b><small>1日平均 ${Math.round(days.reduce((t, x) => t + x.uv, 0) / Math.max(1, (new Date().getMonth() + 1 === reportMonth && new Date().getFullYear() === reportYear) ? new Date().getDate() : dim) * 10) / 10}人</small></div>
                 <div class="an-kpi"><span>見られたページ数</span><b>${j.pv}</b><small>1人 ${j.uv ? Math.round(j.pv / j.uv * 10) / 10 : 0}ページ</small></div>
                 <div class="an-kpi"><span>「WEB予約」を押した</span><b>${resv}回</b><small>訪問者の ${j.uv ? Math.round(resv / j.uv * 100) : 0}%</small></div>
                 <div class="an-kpi"><span>「電話」を押した</span><b>${tel}回</b><small>インスタ ${c['インスタ'] || 0}・地図 ${c['地図'] || 0}・LINE ${c['LINE'] || 0}</small></div>
