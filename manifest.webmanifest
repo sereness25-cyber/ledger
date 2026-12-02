@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "セレネス 帳簿・収益管理",
+  "short_name": "帳簿",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F7F7F7",
+  "theme_color": "#2F5850",
+  "lang": "ja",
+  "icons": [
+    { "src": "img/app-ledger-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/app-ledger-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
