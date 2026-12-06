@@ -1379,6 +1379,7 @@
         for (let d = R.from; d <= R.to; d = addDays(d, 1)) days.push(Object.assign({ d }, j.days[d] || { pv: 0, uv: 0 }));
         const multi = yms.length > 1 || anP !== 'month';
         if (multi) { j.uv = days.reduce((t, x) => t + x.uv, 0); j.pv = days.reduce((t, x) => t + x.pv, 0); }
+        else { j.uv = Number(list[0].uv) || 0; j.pv = Number(list[0].pv) || 0; }   // 月ごと：その月の訪問者（同じ人は1人）
         const passed = Math.max(1, days.filter(x => x.d <= lastDay).length);
         // 棒グラフ：62日までは1日ずつ、それより長いときは1週間ずつ
         const wk = days.length > 62, bars = [];
