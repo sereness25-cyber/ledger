@@ -291,6 +291,11 @@
         .an-hbar.low .tr i { background: #e0a458; } .an-hbar.top .tr i { background: #3d7a8c; }
         .an-hbar .v { text-align: right; color: #333; }
         .an-hbar small { color: #999; }
+        .an-period { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+        .an-period button { padding: 7px 12px; border: 1px solid #cfdde2; border-radius: 999px; background: #fff; color: #3d7a8c; font-size: 0.82em; font-weight: bold; cursor: pointer; }
+        .an-period button.on { background: #3d7a8c; color: #fff; border-color: #3d7a8c; }
+        .an-custom { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; font-size: 0.9em; }
+        .an-custom input { margin: 0; padding: 6px 8px; width: auto; }
         .an-cmp-date { display: flex; align-items: center; gap: 8px; font-size: 0.85em; margin-bottom: 10px; }
         .an-cmp-date input { margin: 0; padding: 6px 8px; width: auto; }
         .an-up { color: #2e8b57; font-weight: bold; } .an-down { color: #d9534f; font-weight: bold; }
@@ -499,7 +504,11 @@
 
         <div id="section-analysis" style="display: none;">
             <div class="summary-box" style="margin-bottom: 12px; padding: 12px;">
-                <div class="summary-month" style="margin-bottom: 0; justify-content: center; gap: 15px;"><button onclick="changeMonth(-1)">＜</button><span id="an-month">2026年 12月</span><button onclick="changeMonth(1)">＞</button></div>
+                <div class="an-period" id="an-period">
+                    <button data-p="month">月ごと</button><button data-p="7">7日</button><button data-p="30">30日</button><button data-p="90">3か月</button><button data-p="year">1年</button><button data-p="custom">期間を指定</button>
+                </div>
+                <div class="summary-month" id="an-monthnav" style="margin: 10px 0 0; justify-content: center; gap: 15px;"><button onclick="anShift(-1)">＜</button><span id="an-month">2026年 12月</span><button onclick="anShift(1)">＞</button></div>
+                <div class="an-custom" id="an-custom" style="display:none"><input type="date" id="an-from"><span>〜</span><input type="date" id="an-to"></div>
             </div>
             <div id="analysis-body"></div>
         </div>
@@ -1211,11 +1220,41 @@
     }
     function ymOffset(y, m, off) { const d = new Date(y, m - 1 + off, 1); return [d.getFullYear(), d.getMonth() + 1]; }
     const short = (v) => v >= 10000 ? (Math.round(v / 1000) / 10) + '万' : v.toLocaleString();
+    /* 表示期間：月ごと・7日・30日・3か月・1年・期間を指定（えらんだものは、このスマホに覚えておく） */
+    let anP = 'month', anFrom = '', anTo = '', anYear = today.getFullYear();
+    try { const sv = JSON.parse(localStorage.getItem('ledger_anPeriod') || 'null'); if (sv) { anP = sv.p || 'month'; anFrom = sv.from || ''; anTo = sv.to || ''; } } catch (e) {}
+    const addDays = (str, n) => { const d = new Date(str + 'T00:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+    function anRange() {
+        if (anP === 'month') { const pf = monthPrefix(), dim = new Date(reportYear, reportMonth, 0).getDate(); return { from: pf + '-01', to: `${pf}-${pad(dim)}`, label: `${reportMonth}月`, title: `${reportYear}年 ${reportMonth}月` }; }
+        if (anP === 'year') return { from: anYear + '-01-01', to: anYear + '-12-31', label: anYear + '年', title: `${anYear}年（1月〜12月）` };
+        if (anP === 'custom') {
+            let f = anFrom || addDays(todayStr, -29), t = anTo || todayStr; if (f > t) [f, t] = [t, f];
+            const fmt = x => +x.slice(5, 7) + '/' + +x.slice(8, 10);
+            return { from: f, to: t, label: 'この期間', title: `${f.slice(0, 4)}年 ${fmt(f)}〜${fmt(t)}` };
+        }
+        const n = +anP, f = addDays(todayStr, -(n - 1));
+        return { from: f, to: todayStr, label: `直近${n === 90 ? '3か月' : n + '日'}`, title: `直近${n === 90 ? '3か月' : n + '日'}（${+f.slice(5, 7)}/${+f.slice(8, 10)}〜今日）` };
+    }
+    function anSave() { try { localStorage.setItem('ledger_anPeriod', JSON.stringify({ p: anP, from: anFrom, to: anTo })); } catch (e) {} }
+    function anShift(off) { if (anP === 'year') { anYear += off; renderAnalysis(); } else changeMonth(off); }
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('#an-period button').forEach(b => b.addEventListener('click', () => {
+            anP = b.dataset.p;
+            if (anP === 'custom' && !anFrom) { anFrom = addDays(todayStr, -29); anTo = todayStr; }
+            anSave(); renderAnalysis();
+        }));
+        ['an-from', 'an-to'].forEach(id => document.getElementById(id).addEventListener('change', () => { anFrom = document.getElementById('an-from').value; anTo = document.getElementById('an-to').value; anSave(); renderAnalysis(); }));
+    });
     function renderAnalysis() {
         const body = document.getElementById('analysis-body'); if (!body) return;
-        document.getElementById('an-month').textContent = `${reportYear}年 ${reportMonth}月`;
+        const R = anRange();
+        document.querySelectorAll('#an-period button').forEach(b => b.classList.toggle('on', b.dataset.p === anP));
+        document.getElementById('an-monthnav').style.display = (anP === 'month' || anP === 'year') ? 'flex' : 'none';
+        document.getElementById('an-custom').style.display = anP === 'custom' ? 'flex' : 'none';
+        if (anP === 'custom') { document.getElementById('an-from').value = R.from; document.getElementById('an-to').value = R.to; }
+        document.getElementById('an-month').textContent = R.title;
         const prefix = monthPrefix(), all = salesRecs();
-        const cur = statsOf(all.filter(r => r.date.startsWith(prefix)));
+        const cur = statsOf(all.filter(r => r.date >= R.from && r.date <= R.to));
         let html = '';
 
         // ① 今月のペース
@@ -1223,7 +1262,7 @@
         const now = new Date(), isCur = now.getFullYear() === reportYear && now.getMonth() + 1 === reportMonth;
         const mTarget = monthlyTargetFor(prefix);
         let pace = '';
-        if (isCur) {
+        if (isCur && anP === 'month') {
             const el = now.getDate(), remain = dim - el;
             const fc = Math.round(cur.sales / Math.max(1, el) * dim);
             pace = `<div class="an-kpi"><span>このペースだと（着地予想）</span><b>${yen(fc)}</b><small>${el}日目 / ${dim}日</small></div>`;
@@ -1232,7 +1271,7 @@
                 pace += `<div class="an-kpi"><span>目標まで</span><b>${left ? yen(left) : '達成！🎉'}</b><small>${left && remain ? `残り${remain}日 → 1日 ${yen(Math.ceil(left / remain))}` : `目標 ${yen(mTarget)}`}</small></div>`;
             } else pace += `<div class="an-kpi"><span>目標まで</span><b>-</b><small>「レポート」で月の目標を設定</small></div>`;
         }
-        html += `<div class="an-card"><h4>📌 ${reportMonth}月のまとめ</h4><p class="an-sub">売上はすべての区分、人数は入力した来店人数から計算</p><div class="an-kpis">
+        html += `<div class="an-card"><h4>📌 ${anP === 'month' || anP === 'year' ? R.label : R.title}のまとめ</h4><p class="an-sub">売上はすべての区分、人数は入力した来店人数から計算</p><div class="an-kpis">
             <div class="an-kpi"><span>売上</span><b>${yen(cur.sales)}</b><small>記録 ${cur.nd}日</small></div>
             <div class="an-kpi"><span>来店人数</span><b>${cur.ppl}名</b><small>男性 ${cur.m}・女性 ${cur.f}</small></div>
             <div class="an-kpi"><span>客単価（1人あたり）</span><b>${cur.unit ? yen(cur.unit) : '-'}</b><small>売上 ÷ 来店人数</small></div>
@@ -1240,23 +1279,25 @@
             ${pace}</div></div>`;
 
         // ② 6か月の推移
-        const months = []; for (let k = -5; k <= 0; k++) { const [y, m] = ymOffset(reportYear, reportMonth, k); const pf = `${y}-${pad(m)}`; months.push({ y, m, st: statsOf(all.filter(r => r.date.startsWith(pf))) }); }
+        const endY = +R.to.slice(0, 4), endM = +R.to.slice(5, 7);
+        const nM = anP === 'year' ? 12 : 6, months = []; for (let k = -(nM - 1); k <= 0; k++) { const [y, m] = ymOffset(endY, endM, k); const pf = `${y}-${pad(m)}`; months.push({ y, m, st: statsOf(all.filter(r => r.date.startsWith(pf))) }); }
         const maxS = Math.max(1, ...months.map(x => x.st.sales));
-        html += `<div class="an-card"><h4>📈 6か月の推移</h4><p class="an-sub">売上の棒グラフ（右がいちばん新しい月）</p>
-            <div class="an-bars">${months.map((x, k) => `<div class="${k === 5 ? 'cur' : ''}"><em>${x.st.sales ? short(x.st.sales) : ''}</em><i style="height:${Math.round(x.st.sales / maxS * 100)}%"></i></div>`).join('')}</div>
+        html += `<div class="an-card"><h4>📈 ${nM}か月の推移</h4><p class="an-sub">売上の棒グラフ（右がいちばん新しい月）</p>
+            <div class="an-bars">${months.map((x, k) => `<div class="${k === nM - 1 ? 'cur' : ''}"><em>${x.st.sales ? short(x.st.sales) : ''}</em><i style="height:${Math.round(x.st.sales / maxS * 100)}%"></i></div>`).join('')}</div>
             <div class="an-lbls">${months.map(x => `<span>${x.m}月</span>`).join('')}</div>
             <table class="an-table"><tr><th>月</th><th>売上</th><th>人数</th><th>客単価</th><th>男:女</th></tr>
-            ${months.slice().reverse().map(x => `<tr><td>${x.y !== reportYear ? x.y + '/' : ''}${x.m}月</td><td>${yen(x.st.sales)}</td><td>${x.st.ppl}名</td><td>${x.st.unit ? yen(x.st.unit) : '-'}</td><td>${x.st.ppl ? x.st.m + ':' + x.st.f : '-'}</td></tr>`).join('')}</table></div>`;
+            ${months.slice().reverse().map(x => `<tr><td>${x.y !== endY ? x.y + '/' : ''}${x.m}月</td><td>${yen(x.st.sales)}</td><td>${x.st.ppl}名</td><td>${x.st.unit ? yen(x.st.unit) : '-'}</td><td>${x.st.ppl ? x.st.m + ':' + x.st.f : '-'}</td></tr>`).join('')}</table></div>`;
 
         // ③ 曜日別（直近3か月・店舗のみ）
-        const [sy, sm] = ymOffset(reportYear, reportMonth, -2), from = `${sy}-${pad(sm)}-01`, to = `${prefix}-31`;
+        const longR = (new Date(R.to) - new Date(R.from)) / 864e5 >= 27;
+        const [sy, sm] = ymOffset(endY, endM, -2), from = longR ? R.from : `${sy}-${pad(sm)}-01`, to = R.to;
         const byDay = {}; all.filter(r => r.category !== 'イベント' && r.category !== 'Uber' && r.date >= from && r.date <= to).forEach(r => { const d = byDay[r.date] || (byDay[r.date] = { s: 0, p: 0 }); d.s += r.amount; const p = pplOf(r); d.p += p.m + p.f; });
         const wd = WD.map(() => ({ s: 0, p: 0, n: 0 })); Object.keys(byDay).forEach(d => { const w = new Date(d + 'T00:00:00').getDay(); wd[w].s += byDay[d].s; wd[w].p += byDay[d].p; wd[w].n++; });
         const avg = wd.map(x => x.n ? Math.round(x.s / x.n) : null), valid = avg.filter(v => v !== null);
         if (valid.length) {
             const mx = Math.max(1, ...valid), lo = Math.min(...valid), hi = Math.max(...valid);
             const order = [1, 2, 3, 4, 5, 6, 0];
-            html += `<div class="an-card"><h4>📅 曜日ごとの1日平均</h4><p class="an-sub">${sm}月〜${reportMonth}月・イベントとUberは除く</p>
+            html += `<div class="an-card"><h4>📅 曜日ごとの1日平均</h4><p class="an-sub">${longR ? R.title : `${sm}月〜${endM}月`}・イベントとUberは除く</p>
                 ${order.map(w => avg[w] === null ? `<div class="an-hbar"><span>${WD[w]}</span><div class="tr"></div><span class="v"><small>記録なし</small></span></div>`
                 : `<div class="an-hbar${avg[w] === lo && valid.length > 1 ? ' low' : avg[w] === hi ? ' top' : ''}"><span>${WD[w]}</span><div class="tr"><i style="width:${Math.round(avg[w] / mx * 100)}%"></i></div><span class="v">${yen(avg[w])}<br><small>${Math.round(wd[w].p / wd[w].n * 10) / 10}名・${wd[w].n}日</small></span></div>`).join('')}
                 <p class="an-note">🟧 いちばん少ない曜日に、イベントや投稿を集めると効果が出やすいです。</p></div>`;
@@ -1287,12 +1328,12 @@
         // ⑤ 新規のきっかけ
         const s6 = {}; months.forEach(x => Object.keys(x.st.src).forEach(k => s6[k] = (s6[k] || 0) + x.st.src[k]));
         const tot6 = Object.values(s6).reduce((a, b) => a + b, 0), totC = Object.values(cur.src).reduce((a, b) => a + b, 0);
-        html += `<div class="an-card"><h4>🆕 新規のお客様のきっかけ</h4><p class="an-sub">売上入力の「何で知った？」から集計（${reportMonth}月 ${totC}名／6か月 ${tot6}名）</p>`
-            + (tot6 ? SOURCES.map(n => { const v = s6[n] || 0; return `<div class="an-hbar wide"><span>${n}</span><div class="tr"><i style="width:${Math.round(v / tot6 * 100)}%"></i></div><span class="v">${v}名<br><small>今月 ${cur.src[n] || 0}名</small></span></div>`; }).join('')
+        html += `<div class="an-card"><h4>🆕 新規のお客様のきっかけ</h4><p class="an-sub">売上入力の「何で知った？」から集計（${R.label} ${totC}名／${nM}か月 ${tot6}名）</p>`
+            + (tot6 ? SOURCES.map(n => { const v = s6[n] || 0; return `<div class="an-hbar wide"><span>${n}</span><div class="tr"><i style="width:${Math.round(v / tot6 * 100)}%"></i></div><span class="v">${v}名<br><small>${R.label} ${cur.src[n] || 0}名</small></span></div>`; }).join('')
             : `<p class="an-empty">まだ記録がありません。売上入力の「🆕 新規のお客様は、何で知った？」で、新しいお客様のきっかけをタップしてください。</p>`) + `</div>`;
 
         body.innerHTML = html + '<div class="an-card" id="an-access"><h4>🌐 ホームページのアクセス</h4><p class="an-empty">読み込み中…</p></div>';
-        loadAccess(prefix);
+        loadAccess(R);
     }
 
 
@@ -1306,41 +1347,59 @@
         const mx = rows[0][1] || 1;
         return rows.map(([k, v]) => `<div class="an-hbar${wide ? ' wide' : ''}"><span style="overflow:hidden;text-overflow:ellipsis">${esc(k)}</span><div class="tr"><i style="width:${Math.round(v / mx * 100)}%"></i></div><span class="v">${v}<small>${total ? ' ' + Math.round(v / total * 100) + '%' : ''}</small></span></div>`).join('');
     }
-    async function loadAccess(prefix) {
+    async function fetchAccMonth(pass, ym) {
+        if (accCache[ym]) return accCache[ym];
+        let j;
+        try {
+            const res = await fetch(MAIN_API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ type: 'pv_stats', pass, ym }) });
+            j = await res.json();
+        } catch (e) { j = { status: 'error', message: '読み込めませんでした' }; }
+        if (j.status === 'success') accCache[ym] = j;
+        return j;
+    }
+    async function loadAccess(R) {
         const box = document.getElementById('an-access'); if (!box) return;
+        const key = R.from + '_' + R.to;
+        box.dataset.key = key;
         let pass = ''; try { pass = localStorage.getItem('sereness_inv_pass') || ''; } catch (e) {}
         if (!pass) { box.innerHTML = '<h4>🌐 ホームページのアクセス</h4><p class="an-empty">「在庫」タブで合言葉を入れると、ここに表示されます。</p>'; return; }
-        let j = accCache[prefix];
-        if (!j) {
-            try {
-                const res = await fetch(MAIN_API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ type: 'pv_stats', pass, ym: prefix }) });
-                j = await res.json();
-            } catch (e) { j = { status: 'error', message: '読み込めませんでした' }; }
-            if (j.status === 'success') accCache[prefix] = j;
-        }
-        if (prefix !== monthPrefix() || !document.getElementById('an-access')) return;
+        const yms = []; for (let d = R.from.slice(0, 7); d <= R.to.slice(0, 7); ) { yms.push(d); const [y, m] = ymOffset(+d.slice(0, 4), +d.slice(5, 7), 1); d = `${y}-${pad(m)}`; if (yms.length > 24) break; }
+        const list = await Promise.all(yms.map(ym => fetchAccMonth(pass, ym)));
+        if (!document.getElementById('an-access') || box.dataset.key !== key) return;
+        const bad = list.find(x => x.status !== 'success' || !x.days);
+        // 何か月分かを1つにまとめる（毎日の数は期間の日だけ、どこから来たか・ページなどは、その月の合計）
+        const sum = (a, b) => { Object.keys(b || {}).forEach(k => a[k] = (a[k] || 0) + b[k]); return a; };
+        const j = bad || { status: 'success', days: {}, src: {}, pages: {}, dev: {}, clicks: {} };
+        if (!bad) list.forEach(x => { Object.assign(j.days, x.days); sum(j.src, x.src); sum(j.pages, x.pages); sum(j.dev, x.dev); sum(j.clicks, x.clicks); });
         if (j.status !== 'success' || !j.days) {
             box.innerHTML = `<h4>🌐 ホームページのアクセス</h4><p class="an-empty">${j.status === 'success' || /type|未対応|unknown/i.test(j.message || '') || !j.message ? 'Apps Script の設定がまだです（設定すると、ここに訪問数が出ます）。' : esc(j.message)}</p>`;
             return;
         }
-        const dim = new Date(reportYear, reportMonth, 0).getDate(), days = [];
-        for (let d = 1; d <= dim; d++) { const k = `${prefix}-${pad(d)}`; days.push(j.days[k] || { pv: 0, uv: 0 }); }
-        const mx = Math.max(1, ...days.map(x => x.uv));
+        const lastDay = R.to < todayStr ? R.to : todayStr, days = [];
+        for (let d = R.from; d <= R.to; d = addDays(d, 1)) days.push(Object.assign({ d }, j.days[d] || { pv: 0, uv: 0 }));
+        const multi = yms.length > 1 || anP !== 'month';
+        if (multi) { j.uv = days.reduce((t, x) => t + x.uv, 0); j.pv = days.reduce((t, x) => t + x.pv, 0); }
+        const passed = Math.max(1, days.filter(x => x.d <= lastDay).length);
+        // 棒グラフ：62日までは1日ずつ、それより長いときは1週間ずつ
+        const wk = days.length > 62, bars = [];
+        if (wk) { for (let i = 0; i < days.length; i += 7) { const g = days.slice(i, i + 7); bars.push({ d: g[0].d, uv: g.reduce((t, x) => t + x.uv, 0) }); } } else days.forEach(x => bars.push(x));
+        const mx = Math.max(1, ...bars.map(x => x.uv));
+        const md = x => +x.slice(5, 7) + '/' + +x.slice(8, 10);
         const src = Object.assign({}, j.src); delete src['サイト内'];
         const srcTot = Object.values(src).reduce((a, b) => a + b, 0);
         const pages = {}; Object.entries(j.pages || {}).forEach(([k, v]) => { const n = PAGE_NAMES[k] || k.replace(/^main:/, ''); pages[n] = (pages[n] || 0) + v; });
         const c = j.clicks || {};
         const resv = c['WEB予約'] || 0, tel = c['電話'] || 0;
-        box.innerHTML = `<h4>🌐 ホームページのアクセス（${reportMonth}月）</h4><p class="an-sub">メインとサブのホームページ。自分のスマホは ?notrack=1 で数えないようにできます</p>
+        box.innerHTML = `<h4>🌐 ホームページのアクセス（${R.label}）</h4><p class="an-sub">メインとサブのホームページ。自分のスマホは ?notrack=1 で数えないようにできます${multi ? '<br>※訪問者は1日ごとの合計（同じ人が別の日に来ると2人）。「どこから来たか」などは、期間にかかる月の合計です' : ''}</p>
             <div class="an-kpis">
-                <div class="an-kpi"><span>見に来た人（訪問者）</span><b>${j.uv}人</b><small>1日平均 ${Math.round(days.reduce((t, x) => t + x.uv, 0) / Math.max(1, (new Date().getMonth() + 1 === reportMonth && new Date().getFullYear() === reportYear) ? new Date().getDate() : dim) * 10) / 10}人</small></div>
+                <div class="an-kpi"><span>見に来た人（訪問者）</span><b>${j.uv}人</b><small>1日平均 ${Math.round(days.reduce((t, x) => t + x.uv, 0) / passed * 10) / 10}人</small></div>
                 <div class="an-kpi"><span>見られたページ数</span><b>${j.pv}</b><small>1人 ${j.uv ? Math.round(j.pv / j.uv * 10) / 10 : 0}ページ</small></div>
                 <div class="an-kpi"><span>「WEB予約」を押した</span><b>${resv}回</b><small>訪問者の ${j.uv ? Math.round(resv / j.uv * 100) : 0}%</small></div>
                 <div class="an-kpi"><span>「電話」を押した</span><b>${tel}回</b><small>インスタ ${c['インスタ'] || 0}・地図 ${c['地図'] || 0}・LINE ${c['LINE'] || 0}</small></div>
             </div>
-            <p class="an-sub" style="margin-top:12px">毎日の訪問者</p>
-            <div class="an-bars" style="height:90px;gap:2px;padding-top:6px">${days.map(x => `<div><i style="width:80%;height:${Math.round(x.uv / mx * 100)}%"></i></div>`).join('')}</div>
-            <div class="an-lbls"><span style="text-align:left">1日</span><span>15日</span><span style="text-align:right">${dim}日</span></div>
+            <p class="an-sub" style="margin-top:12px">${wk ? '1週間ごとの訪問者' : '毎日の訪問者'}</p>
+            <div class="an-bars" style="height:90px;gap:${bars.length > 40 ? 1 : 2}px;padding-top:6px">${bars.map(x => `<div><i style="width:80%;height:${Math.round(x.uv / mx * 100)}%"></i></div>`).join('')}</div>
+            <div class="an-lbls"><span style="text-align:left">${md(R.from)}</span><span>${md(days[Math.floor(days.length / 2)].d)}</span><span style="text-align:right">${md(R.to)}</span></div>
             <p class="an-sub" style="margin-top:12px">どこから来たか</p>${hbars(src, srcTot, true)}
             <p class="an-sub" style="margin-top:12px">よく見られたページ</p>${hbars(pages, 0, true)}
             <p class="an-sub" style="margin-top:12px">端末</p>${hbars(j.dev || {}, j.uv, true)}`;
