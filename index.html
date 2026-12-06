@@ -364,11 +364,31 @@
         #section-inventory .plus { color: var(--ok); font-weight: bold; white-space: nowrap; } #section-inventory .minus { color: var(--warn); font-weight: bold; white-space: nowrap; }
         #section-inventory .inv-shop { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 4px; border-bottom: 1px solid #eee; }
         #section-inventory .inv-shop b { display: block; } #section-inventory .inv-shop small { color: #888; }
+        #section-inventory .shop-sum { padding: 16px; }
+        #section-inventory .shop-sum .ttl { font-size: 0.8em; color: #6b7d74; }
+        #section-inventory .shop-sum .big { font-size: 2em; font-weight: 800; color: #24584c; line-height: 1.2; margin: 2px 0 10px; }
+        #section-inventory .shop-sum .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid #e6ece8; padding-top: 10px; }
+        #section-inventory .shop-sum .two b { display: block; font-size: 1.35em; color: #24584c; }
+        #section-inventory .shop-sum .two span { font-size: 0.78em; color: #6b7d74; }
+        #section-inventory .shop-sum .na { border-top: 1px solid #e6ece8; margin-top: 10px; padding-top: 8px; font-size: 0.78em; color: #6b7d74; }
+        #section-inventory .shop-filter { display: flex; gap: 16px; border-bottom: 1px solid #e6ece8; margin: 10px -4px 0; padding: 0 4px; }
+        #section-inventory .shop-filter button { border: none; background: none; padding: 10px 0; font-weight: bold; color: #7a8a82; border-bottom: 3px solid transparent; cursor: pointer; font-size: 0.92em; }
+        #section-inventory .shop-filter button.on { color: #24584c; border-bottom-color: #2f7d6d; }
+        #section-inventory .shop-filter i { font-style: normal; background: #eef3ef; border-radius: 6px; padding: 1px 6px; margin-left: 4px; font-size: 0.85em; }
+        #section-inventory .shop-amt { text-align: right; white-space: nowrap; font-weight: 800; color: #24584c; font-size: 1.05em; }
+        #section-inventory .shop-amt small { display: block; font-weight: normal; color: #aaa; font-size: 0.7em; }
+        #section-inventory .shop-calc { grid-column: 2 / 4; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 0.8em; color: #777; }
+        #section-inventory .shop-calc input { width: 58px; margin: 0; padding: 6px 4px; text-align: center; font-size: 1em; }
+        #section-inventory .shop-calc input.yen { width: 80px; }
+        #section-inventory .shop-calc input.past { color: #999; }
+        #section-inventory .shop-soon { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px dashed #eee; font-size: 0.88em; }
+        #section-inventory .shop-soon span { flex: 1; } #section-inventory .shop-soon small { color: #999; }
+        #section-inventory .shop-soon button { border: 1px solid #2f7d6d; color: #2f7d6d; background: #fff; border-radius: 6px; padding: 5px 8px; font-size: 0.8em; cursor: pointer; }
         #section-inventory .shop-h { font-size: 0.8em; font-weight: bold; color: #888; margin: 14px 0 2px; }
-        #section-inventory .shop-row { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: center; padding: 10px 2px; border-bottom: 1px solid #eee; }
+        #section-inventory .shop-row { display: grid; grid-template-columns: 36px 1fr auto; gap: 6px 8px; align-items: center; padding: 12px 2px; border-bottom: 1px solid #eee; }
         #section-inventory .shop-row.done { background: #f3faf7; }
         #section-inventory .shop-row.done .shop-nm b { text-decoration: line-through; color: #888; }
-        #section-inventory .shop-ck { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #bbb; background: #fff; font-size: 1em; font-weight: bold; color: #fff; cursor: pointer; padding: 0; }
+        #section-inventory .shop-ck { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #c7d3cb; background: #fff; font-size: 1em; font-weight: bold; color: #fff; cursor: pointer; padding: 0; grid-row: span 2; align-self: start; }
         #section-inventory .shop-row.done .shop-ck { background: #2f7d6d; border-color: #2f7d6d; }
         #section-inventory .shop-nm { min-width: 0; } #section-inventory .shop-nm b { display: block; font-size: 0.95em; } #section-inventory .shop-nm small { color: #888; font-size: 0.75em; }
         #section-inventory .shop-in { display: flex; gap: 4px; align-items: center; }
@@ -627,16 +647,20 @@
                 </section>
 
                 <section class="inv-panel" id="ip-shop">
-                    <div class="inv-card">
+                    <div class="inv-card shop-sum" id="inv-shop-sum"></div>
+                    <div class="inv-card" style="padding-bottom:6px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                            <b>🛒 買い物リスト</b><button class="inv-btn sub" onclick="Inv.copyShop()">LINE用にコピー</button>
+                            <b>🛒 買うものリスト</b><button class="inv-btn sub" onclick="Inv.copyShop()">LINE用にコピー</button>
                         </div>
-                        <p class="inv-hint" style="margin:6px 0 0;">買ったものに ✓ をつけて、数と金額を入れてください。最後に「買い物おわり」を押すと、在庫と仕入にまとめて記録します。</p>
+                        <p class="inv-hint" style="margin:6px 0 0;">買ったら ○ を押して ✓ に。数と単価を入れると金額が出ます。最後に「買い物おわり」で、在庫と仕入にまとめて記録します。</p>
+                        <div class="shop-filter" id="inv-shop-filter"></div>
                         <div id="inv-shop-list"></div>
                         <div class="shop-add"><input type="text" id="inv-shop-new" placeholder="ほかに買うもの（例：氷、レモン）" onkeydown="if(event.key==='Enter')Inv.addExtra()"><button class="inv-btn" onclick="Inv.addExtra()">追加</button></div>
+                        <div class="shop-add"><select id="inv-shop-pick" onchange="Inv.addFromStock(this.value)"></select></div>
+                        <div id="inv-shop-soon"></div>
                         <label class="shop-led"><input type="checkbox" id="inv-shop-ledger" checked> 金額を入れたものは、仕入にも記録する</label>
                         <button class="inv-btn full" id="inv-shop-done" onclick="Inv.finishShop()">買い物おわり（✓したものを在庫に入れる）</button>
-                        <p class="inv-hint" style="margin-top:10px;">「発注点」（この数以下になったら買う）は「品目」タブで決められます。おすすめの数は「発注点の2倍」になるまでの数です。追加したものと ✓ は、このスマホに覚えておきます。</p>
+                        <p class="inv-hint" style="margin-top:10px;">発注点より少なくなった品目は、自動でリストに入ります。単価は、前に買ったときの値段が最初から入ります（変えられます）。リストと ✓ は、このスマホに覚えておきます。</p>
                     </div>
                 </section>
 
@@ -1728,40 +1752,73 @@ window.Inv = (function () {
     const saveShop = () => { try { localStorage.setItem(SHOP_KEY, JSON.stringify(shop)); } catch (e) {} };
     const isSoon = (it) => hasRe(it) && !isLow(it) && it.qty <= Math.max(it.reorder + 1, it.reorder * 1.5);
     const suggest = (it) => Math.max(1, Math.ceil((hasRe(it) ? Math.max(it.reorder * 2, it.reorder + 1) : 1) - it.qty));
-    function shopRow(key, name, sub, unit, defQty, removable) {
-        const st = shop.st[key] || {}, q = st.qty ?? defQty;
-        return `<div class="shop-row${st.on ? ' done' : ''}"><button class="shop-ck" onclick="Inv.shopCheck('${h(key)}')" aria-label="${h(name)}を買った">✓</button>
-            <div class="shop-nm"><b>${h(name)}</b><small>${sub}</small></div>
-            <div class="shop-in"><input type="text" inputmode="decimal" value="${h(q)}" onchange="Inv.shopSet('${h(key)}','qty',this.value)" aria-label="買う数"><small>${h(unit)}</small>
-            <input type="text" inputmode="numeric" class="yen" placeholder="金額" value="${h(st.price ?? '')}" onchange="Inv.shopSet('${h(key)}','price',this.value)" aria-label="金額">${removable ? `<button class="shop-x" onclick="Inv.removeExtra('${h(key)}')" aria-label="消す">✕</button>` : ''}</div></div>`;
+    if (!shop.add) shop.add = []; if (!shop.hide) shop.hide = []; let shopF = 'all';
+    // 前に買ったときの単価（履歴の「入庫」で金額を入れたもの）
+    function lastUnit(id) { const l = logs.find(x => x.id === id && Number(x.amount) > 0 && Number(x.delta) > 0); return l ? Math.round(Number(l.amount) / Number(l.delta)) : null; }
+    // リストに入っているもの：発注点より少ない品目（✕で外したもの以外）＋在庫から足した品目＋手で追加したもの
+    function shopEntries() {
+        shop.hide = shop.hide.filter(id => items.some(i => i.id === id && isLow(i)));
+        const out = [], seen = new Set();
+        items.filter(i => isLow(i) && !shop.hide.includes(i.id)).concat(items.filter(i => shop.add.includes(i.id))).forEach(i => {
+            if (seen.has(i.id)) return; seen.add(i.id);
+            out.push({ key: i.id, it: i, name: i.name, cat: i.category || 'その他', unit: i.unit || '', defQty: suggest(i), sub: `今 ${fmt(i.qty)}${i.unit || ''}${hasRe(i) ? `／発注点 ${fmt(i.reorder)}` : ''}${i.memo ? '　' + i.memo : ''}`, past: lastUnit(i.id) });
+        });
+        shop.extra.forEach(x => out.push({ key: x.key, ex: x, name: x.name, cat: 'その他（在庫外）', unit: '', defQty: 1, sub: '', past: null }));
+        out.forEach(e => {
+            const st = shop.st[e.key] || {};
+            e.on = !!st.on; e.qty = toNum(st.qty ?? e.defQty);
+            if (st.unit === undefined && st.price) st.unit = String(Math.round(toNum(st.price) / (e.qty || 1)));   // 前の形（金額だけ）から
+            e.unitStr = st.unit ?? (e.past != null ? String(e.past) : ''); e.fromPast = st.unit === undefined && e.past != null;
+            const u = toNum(e.unitStr); e.amount = isFinite(u) && u >= 0 && e.unitStr !== '' && e.qty > 0 ? Math.round(u * e.qty) : null;
+        });
+        return out;
+    }
+    function shopRow(e) {
+        return `<div class="shop-row${e.on ? ' done' : ''}"><button class="shop-ck" onclick="Inv.shopCheck('${h(e.key)}')" aria-label="${h(e.name)}を買った">✓</button>
+            <div class="shop-nm"><b>${h(e.name)}</b>${e.sub ? `<small>${h(e.sub)}</small>` : ''}</div>
+            <div class="shop-amt">${e.amount != null ? yen(e.amount) : '<small>金額未入力</small>'}</div>
+            <div class="shop-calc"><input type="text" inputmode="decimal" value="${h(isFinite(e.qty) ? fmt(e.qty) : '')}" onchange="Inv.shopSet('${h(e.key)}','qty',this.value)" aria-label="数">${h(e.unit) || '個'} ×
+                <input type="text" inputmode="numeric" class="yen${e.fromPast ? ' past' : ''}" placeholder="単価" value="${h(e.unitStr)}" onchange="Inv.shopSet('${h(e.key)}','unit',this.value)" aria-label="単価">円${e.fromPast ? '<small>（前回）</small>' : ''}
+                <button class="shop-x" onclick="Inv.removeShop('${h(e.key)}')" aria-label="リストから外す">✕</button></div></div>`;
     }
     function renderShop() {
-        const low = items.filter(isLow), soon = items.filter(isSoon);
-        let html = '';
-        if (low.length) html += `<div class="shop-h">買うもの（発注点より少ない）</div>` + low.map(i => shopRow(i.id, i.name, `今 ${fmt(i.qty)}${h(i.unit)}／発注点 ${fmt(i.reorder)}${i.memo ? '　' + h(i.memo) : ''}`, i.unit, suggest(i))).join('');
-        if (soon.length) html += `<div class="shop-h">そろそろ（ついでに買うなら）</div>` + soon.map(i => shopRow(i.id, i.name, `今 ${fmt(i.qty)}${h(i.unit)}／発注点 ${fmt(i.reorder)}`, i.unit, suggest(i))).join('');
-        if (shop.extra.length) html += `<div class="shop-h">追加したもの</div>` + shop.extra.map(x => shopRow(x.key, x.name, '在庫の品目ではないもの', '', 1, true)).join('');
-        $('inv-shop-list').innerHTML = html || '<div class="inv-empty">足りないものはありません 👍</div>';
-        const n = Object.keys(shop.st).filter(k => shop.st[k].on && (items.some(i => i.id === k) || shop.extra.some(x => x.key === k))).length;
-        $('inv-shop-done').textContent = n ? `買い物おわり（✓した ${n}品を記録）` : '買い物おわり（✓したものを在庫に入れる）';
+        const all = shopEntries(), todo = all.filter(e => !e.on), done = all.filter(e => e.on);
+        const sum = (l) => l.reduce((t, e) => t + (e.amount || 0), 0), na = all.filter(e => e.amount == null).length;
+        $('inv-shop-sum').innerHTML = `<div class="ttl">入力済みの合計</div><div class="big">${yen(sum(all))}</div>
+            <div class="two"><div><span>これから買う分</span><b>${yen(sum(todo))}</b></div><div><span>購入済み</span><b>${yen(sum(done))}</b></div></div>
+            ${na ? `<div class="na">金額未入力 ${na}件（合計に含みません）</div>` : ''}`;
+        $('inv-shop-filter').innerHTML = [['all', 'すべて', all.length], ['todo', '未購入', todo.length], ['done', '購入済み', done.length]].map(([k, l, n]) => `<button class="${shopF === k ? 'on' : ''}" onclick="Inv.shopFilter('${k}')">${l}<i>${n}</i></button>`).join('');
+        const list = shopF === 'todo' ? todo : shopF === 'done' ? done : all;
+        const g = {}; list.forEach(e => (g[e.cat] = g[e.cat] || []).push(e));
+        $('inv-shop-list').innerHTML = list.length ? Object.keys(g).map(c => `<div class="shop-h">● ${h(c)} <small>${g[c].length}</small></div>` + g[c].map(shopRow).join('')).join('')
+            : `<div class="inv-empty">${all.length ? 'ここにはありません' : '買うものはありません 👍'}</div>`;
+        const inList = new Set(all.map(e => e.key));
+        $('inv-shop-pick').innerHTML = '<option value="">＋ 在庫の品目からリストに入れる</option>' + items.filter(i => !inList.has(i.id)).map(i => `<option value="${h(i.id)}">${h(i.name)}（今 ${fmt(i.qty)}${h(i.unit)}）</option>`).join('');
+        const soon = items.filter(i => isSoon(i) && !inList.has(i.id));
+        $('inv-shop-soon').innerHTML = soon.length ? `<div class="shop-h">そろそろ（ついでに買うなら）</div>` + soon.map(i => `<div class="shop-soon"><span>${h(i.name)} <small>今 ${fmt(i.qty)}${h(i.unit)}／発注点 ${fmt(i.reorder)}</small></span><button onclick="Inv.addFromStock('${h(i.id)}')">リストに入れる</button></div>`).join('') : '';
+        $('inv-shop-done').textContent = done.length ? `買い物おわり（✓した ${done.length}品・${yen(sum(done))}を記録）` : '買い物おわり（✓したものを在庫に入れる）';
     }
+    function shopFilter(k) { shopF = k; renderShop(); }
     function shopCheck(key) { const st = shop.st[key] = shop.st[key] || {}; st.on = !st.on; saveShop(); renderShop(); }
-    function shopSet(key, f, v) { const st = shop.st[key] = shop.st[key] || {}; st[f] = v.trim(); if (f === 'price' && v.trim()) st.on = true; saveShop(); renderShop(); }
+    function shopSet(key, f, v) { const st = shop.st[key] = shop.st[key] || {}; st[f] = v.trim(); delete st.price; saveShop(); renderShop(); }
+    function addFromStock(id) { if (!id) return; if (!shop.add.includes(id)) shop.add.push(id); shop.hide = shop.hide.filter(x => x !== id); saveShop(); renderShop(); }
+    function removeShop(key) {
+        if (shop.extra.some(x => x.key === key)) shop.extra = shop.extra.filter(x => x.key !== key);
+        else { shop.add = shop.add.filter(x => x !== key); if (items.some(i => i.id === key && isLow(i)) && !shop.hide.includes(key)) shop.hide.push(key); }
+        delete shop.st[key]; saveShop(); renderShop();
+    }
     function addExtra() {
         const el = $('inv-shop-new'), name = el.value.trim(); if (!name) return;
         shop.extra.push({ key: 'x' + Date.now(), name }); el.value = ''; saveShop(); renderShop();
     }
-    function removeExtra(key) { shop.extra = shop.extra.filter(x => x.key !== key); delete shop.st[key]; saveShop(); renderShop(); }
+    function removeExtra(key) { removeShop(key); }
     async function finishShop() {
         const toLedger = $('inv-shop-ledger').checked, jobs = [];
-        for (const [key, st] of Object.entries(shop.st)) {
-            if (!st.on) continue;
-            const it = items.find(i => i.id === key), ex = shop.extra.find(x => x.key === key);
-            if (!it && !ex) { delete shop.st[key]; continue; }
-            const qty = it ? toNum(st.qty ?? suggest(it)) : (toNum(st.qty ?? 1) || 1), price = toNum(st.price);
-            if (it && !(qty > 0)) return alert(`${it.name} の数を入れてください`);
-            if (st.price && !(price >= 0)) return alert(`${(it || ex).name} の金額は数字で入れてください`);
-            jobs.push({ key, it, ex, qty, price: price > 0 ? price : 0 });
+        for (const e of shopEntries()) {
+            if (!e.on) continue;
+            if (e.it && !(e.qty > 0)) return alert(`${e.name} の数を入れてください`);
+            if (e.unitStr !== '' && e.amount == null) return alert(`${e.name} の単価は数字で入れてください`);
+            jobs.push({ key: e.key, it: e.it, ex: e.ex, qty: e.qty > 0 ? e.qty : 1, price: e.amount || 0 });
         }
         if (!jobs.length) return alert('買ったものに ✓ をつけてください');
         const sum = jobs.reduce((t, j) => t + j.price, 0);
@@ -1776,16 +1833,17 @@ window.Inv = (function () {
                 }
                 if (j.price && toLedger) addPurchase(j.it || { name: j.ex.name, category: 'その他', unit: '' }, j.qty, j.price, '買い物リスト');
                 if (j.ex) shop.extra = shop.extra.filter(x => x.key !== j.key);
+                shop.add = shop.add.filter(x => x !== j.key);
                 delete shop.st[j.key]; ok++;
             } catch (e) { alert(`${(j.it || j.ex).name} を記録できませんでした：${e.message}`); }
         }
         saveShop(); renderAll(); status('✓ 保存しました'); showToast(`${ok}品を記録しました` + (sum && toLedger ? `（仕入 ${yen(sum)}）` : ''));
     }
     function copyShop() {
-        const low = items.filter(isLow), soon = items.filter(isSoon);
-        if (!low.length && !soon.length && !shop.extra.length) return showToast('足りないものはありません');
-        const line = (i) => `・${i.name} ${fmt(toNum((shop.st[i.id] || {}).qty ?? suggest(i)))}${i.unit}（今 ${fmt(i.qty)}${i.unit}）${i.memo ? ' ' + i.memo : ''}`;
-        const text = '【買い物リスト】\n' + low.map(line).join('\n') + (soon.length ? '\n\n〈そろそろ〉\n' + soon.map(line).join('\n') : '') + (shop.extra.length ? '\n\n〈ほかに〉\n' + shop.extra.map(x => '・' + x.name).join('\n') : '');
+        const all = shopEntries().filter(e => !e.on);
+        if (!all.length) return showToast('買うものはありません');
+        const tot = all.reduce((t, e) => t + (e.amount || 0), 0);
+        const text = '【買い物リスト】\n' + all.map(e => `・${e.name} ${isFinite(e.qty) ? fmt(e.qty) : ''}${e.unit}${e.amount != null ? `（${yen(toNum(e.unitStr))}×${fmt(e.qty)}＝${yen(e.amount)}）` : ''}`).join('\n') + (tot ? `\n\n目安の合計 ${yen(tot)}` : '');
         (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => showToast('コピーしました')).catch(() => prompt('コピーしてください', text));
     }
     function renderLogs() {
@@ -1915,7 +1973,7 @@ window.Inv = (function () {
     window.addEventListener('pagehide', () => { Object.keys(pending).forEach(id => { const d = pending[id]; if (d && navigator.sendBeacon) navigator.sendBeacon(API, new Blob([JSON.stringify({ pass: PASS, type: 'inv_adjust', id, delta: d, reason: d > 0 ? '入庫' : '使用' })], { type: 'text/plain' })); }); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && PASS && opened && !Object.keys(pending).length && document.getElementById('section-inventory').style.display !== 'none') reload(); });
 
-    return { open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, finishShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
+    return { open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
 })();
 </script>
 <script src="https://sereness25-cyber.github.io/Cafe-Bar-Sereness/app-nav.js?v=2" defer></script>
