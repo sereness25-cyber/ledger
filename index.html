@@ -85,6 +85,30 @@
         .summary-month { font-size: 1.2em; font-weight: bold; margin-bottom: 15px; color: #A68B5B; display: flex; justify-content: space-between; align-items: center;}
         .summary-month button { background: none; border: 1px solid #ccc; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-size: 0.9em;}
 
+        .rp-btns { display: flex; gap: 6px; } .rp-btns .target-btn { flex: 1; padding-left: 2px; padding-right: 2px; }
+        .rp-panel { background: #fff; border: 1px solid #ddd; padding: 15px; border-radius: 6px; margin-bottom: 15px; text-align: left; position: relative; }
+        .rp-panel h4 { margin: 0 0 6px; font-size: 1em; color: #A68B5B; }
+        .rp-panel label { margin-top: 8px; }
+        .rp-x { position: absolute; right: 10px; top: 10px; background: none; border: none; font-size: 1.5em; color: #999; cursor: pointer; }
+        .rp-hint { font-size: 0.75em; color: #888; margin: 0 0 8px; line-height: 1.6; }
+        .fx-row { display: flex; align-items: center; gap: 8px; padding: 9px 2px; border-bottom: 1px solid #eee; font-size: 0.9em; }
+        .fx-row .nm { flex: 1; min-width: 0; } .fx-row .nm small { display: block; color: #888; font-size: 0.78em; }
+        .fx-row b { white-space: nowrap; }
+        .fx-row button { border: 1px solid #ccc; background: #fff; border-radius: 6px; padding: 5px 8px; font-size: 0.8em; cursor: pointer; }
+        .fx-total { text-align: right; font-size: 0.85em; color: #555; padding: 8px 2px 4px; }
+        .be-box { background: #fff; border: 1px solid #eadfcf; border-radius: 8px; padding: 12px; margin-top: 10px; text-align: left; }
+        .be-box:empty { display: none; }
+        .be-box h5 { margin: 0 0 8px; font-size: 0.9em; color: #A68B5B; }
+        .be-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 0.8em; }
+        .be-grid span { color: #777; } .be-grid b { display: block; font-size: 1.15em; color: #333; }
+        .be-line { margin-top: 10px; padding: 10px; border-radius: 8px; background: #fdf6ea; font-size: 0.85em; line-height: 1.6; }
+        .be-line.ok { background: #eef7f1; }
+        .be-line b { font-size: 1.1em; }
+        .be-note { font-size: 0.7em; color: #999; margin: 8px 0 0; line-height: 1.5; }
+        .tax-table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+        .tax-table td { padding: 7px 4px; border-bottom: 1px solid #f0f0f0; } .tax-table td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
+        .tax-table tr.sum td { border-top: 2px solid #ddd; font-weight: bold; } .tax-table tr.h td { color: #888; font-size: 0.85em; padding-top: 12px; }
+        .tax-table td small { color: #999; font-weight: normal; }
         .target-btn { background: none; border: 1px dashed #A68B5B; color: #A68B5B; width: 100%; padding: 10px; border-radius: 4px; cursor: pointer; font-size: 0.85em; font-weight: bold; margin-bottom: 15px; transition: 0.2s;}
         .target-btn:hover { background: #fcfaf7; }
 
@@ -475,7 +499,26 @@
         <div id="section-report" style="display: none;">
             <div class="summary-box">
                 <div class="summary-month"><button onclick="changeMonth(-1)">＜ 先月</button><span id="display-month">2026年 3月</span><button onclick="changeMonth(1)">来月 ＞</button></div>
-                <button class="target-btn" onclick="toggleTargetModal()">🎯 売上目標を設定する</button>
+                <div class="rp-btns"><button class="target-btn" onclick="toggleTargetModal()">🎯 売上目標</button><button class="target-btn" onclick="toggleBox('fixed-settings')">💴 固定費</button><button class="target-btn" onclick="toggleBox('tax-box')">📄 確定申告用</button></div>
+                <div id="fixed-settings" class="rp-panel" style="display:none">
+                    <button class="rp-x" onclick="toggleBox('fixed-settings')">×</button>
+                    <h4>💴 毎月の固定費</h4>
+                    <p class="rp-hint">家賃・電気・ネット代など、毎月かならず払うもの。登録すると、毎月の支払日に「仕入・経費」へ自動で入ります（金額が毎月ちがうものは、入ったあとに履歴から直せます）。</p>
+                    <div id="fixed-list"></div>
+                    <div class="fx-form">
+                        <input type="hidden" id="fx-id">
+                        <div class="row-2"><div><label>名前</label><input type="text" id="fx-name" placeholder="例：家賃"></div><div><label>毎月の金額</label><div class="input-group"><input type="text" id="fx-amount" inputmode="numeric" placeholder="0"></div></div></div>
+                        <div class="row-2"><div><label>支払日（毎月）</label><select id="fx-day"></select></div><div><label>確定申告の区分</label><select id="fx-tax"></select></div></div>
+                        <button class="btn-submit" style="margin-top:10px; padding:10px; background:#A68B5B; font-size:0.9em;" onclick="saveFixed()" id="fx-save">固定費を追加</button>
+                        <button class="btn-cancel-edit" id="fx-cancel" style="display:none" onclick="resetFixedForm()">編集をやめる</button>
+                    </div>
+                </div>
+                <div id="tax-box" class="rp-panel" style="display:none">
+                    <button class="rp-x" onclick="toggleBox('tax-box')">×</button>
+                    <h4>📄 1年のまとめ（確定申告用）</h4>
+                    <div class="summary-month" style="justify-content:center; gap:15px; margin:6px 0 10px;"><button onclick="taxYear--;renderTax()">＜</button><span id="tax-year"></span><button onclick="taxYear++;renderTax()">＞</button></div>
+                    <div id="tax-body"></div>
+                </div>
                 <div id="target-settings" style="display: none; background: #fff; border: 1px solid #ddd; padding: 15px; border-radius: 6px; margin-bottom: 15px; text-align: left; position: relative;">
                     <button onclick="toggleTargetModal()" style="position: absolute; right: 10px; top: 10px; background: none; border: none; font-size: 1.5em; color: #999; cursor: pointer;">×</button>
                     <h4 style="margin: 0 0 10px; font-size: 1em; color: #A68B5B;">🎯 月間トータル目標</h4>
@@ -488,7 +531,7 @@
                     <div class="summary-item item-purchase"><span class="summary-label">仕入合計</span><span class="summary-value val-purchase" id="total-purchase">¥0</span><span class="compare" id="purchase-compare"></span></div>
                 </div>
                 <div class="profit-box">
-                    <span class="summary-label">今月の粗利益</span><span class="profit-value" id="total-profit">¥0</span>
+                    <span class="summary-label">今月の利益（売上 − 仕入・経費）</span><span class="profit-value" id="total-profit">¥0</span>
                     <span class="compare" id="profit-compare"></span>
                     <div class="profit-details">
                         <div><span class="detail-label">利益率</span><span class="detail-value" id="profit-margin">0%</span></div>
@@ -496,6 +539,7 @@
                         <div><span class="detail-label">目標達成</span><span class="detail-value" id="achieved-days">-</span><span class="detail-sub" id="achieved-sub"></span></div>
                     </div>
                 </div>
+                <div class="be-box" id="be-box"></div>
                 <details class="bd-wrap">
                     <summary>📊 区分別の内訳・来店人数を見る</summary>
                     <div class="breakdown">
@@ -706,9 +750,11 @@
         if (!q.length) { if (manual) showToast('すべて保存済みです'); return; }
         flushing = true; updateSyncStatus();
         while (q.length) {
+            const sent = JSON.stringify(q[0]);
             const ok = await postGas(q[0]);
             if (!ok) break;
-            q.shift(); saveQueue(q);
+            // 送っている間に増えた分を消さないよう、最新の控えから送れた1件だけを消す
+            q = loadQueue(); const i = q.findIndex(p => JSON.stringify(p) === sent); if (i >= 0) q.splice(i, 1); saveQueue(q);
         }
         flushing = false; updateSyncStatus();
         if (q.length) { if (manual) showToast('まだ送れませんでした。電波の良い所でもう一度'); }
@@ -757,6 +803,7 @@
                 r.amount = Number(r.amount) || 0;
                 return r;
             }));
+            applyFixedCosts();
             renderAll();
             ov.style.display = 'none';
             if (loadQueue().length) flushQueue();
@@ -896,11 +943,168 @@
         const r = allLedgerData.find(x => x.id === id);
         if (!r || !confirm(`${r.date.replace(/-/g, '/')} の ${r.category}（${yen(r.amount)}）を削除しますか？`)) return;
         allLedgerData = allLedgerData.filter(x => x.id !== id);
+        if (r.type === 'purchase' && fixedTag(r.note)) { const sk = { id: Date.now(), type: 'target_fixedskip', date: r.date, category: 'target', amount: Number(id), note: 'この月の固定費は入れない', items: [], shipping: 0, discount: 0 }; allLedgerData.push(sk); enqueue({ type: 'ledger_save', record: sk }); }
         // まだ送れていない保存があれば取り消す
         saveQueue(loadQueue().filter(p => !(p.type === 'ledger_save' && p.record.id === id)));
         if (String(document.getElementById('edit-id').value) === String(id)) cancelEdit();
         renderAll(); showToast('削除しました');
         enqueue({ type: 'ledger_delete', id });
+    }
+
+    /* ===== 固定費（毎月の支払日に「仕入・経費」へ自動で入れる） =====
+       登録内容は type:'target_fixed' の記録として保存（目標と同じく、売上・仕入の合計には入らない）
+       自動で入った記録を消した月は type:'target_fixedskip' を残して、もう一度入らないようにする */
+    const FIXED_CAT = '家賃・光熱費など';
+    const TAX_FIXED = ['地代家賃', '水道光熱費', '通信費', '保険料', 'リース料', '支払手数料', '雑費'];
+    function toggleBox(id) { const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? 'block' : 'none'; if (id === 'fixed-settings') renderFixedList(); if (id === 'tax-box') renderTax(); }
+    const fixedDefs = () => allLedgerData.filter(r => r.type === 'target_fixed').map(r => { const it = (r.items || [])[0] || {}; return { id: r.id, start: r.date, name: r.note || '固定費', amount: Number(r.amount) || 0, day: Math.min(31, Math.max(1, Number(it.qty) || 1)), tax: it.name || '雑費' }; });
+    const fixedRecId = (defId, y, m) => Number(defId) * 1000 + (y - 2000) * 12 + m;   // 固定費ごと・月ごとに決まった番号（2台で開いても二重に入らない）
+    function fixedTag(note) { const m = /^［固定費・([^］]+)］/.exec(note || ''); return m ? m[1] : ''; }
+    function applyFixedCosts() {
+        const defs = fixedDefs(); if (!defs.length) return false;
+        const now = new Date(), cy = now.getFullYear(), cm = now.getMonth() + 1;
+        const have = new Set(allLedgerData.map(r => Number(r.id)));
+        const skip = new Set(allLedgerData.filter(r => r.type === 'target_fixedskip').map(r => Number(r.amount)));
+        let added = 0;
+        defs.forEach(d => {
+            let [y, m] = d.start.split('-').map(Number);
+            for (let n = 0; n < 24 && (y < cy || (y === cy && m <= cm)); n++) {
+                const dim = new Date(y, m, 0).getDate(), day = Math.min(d.day, dim), rid = fixedRecId(d.id, y, m);
+                const due = y < cy || m < cm || now.getDate() >= day;
+                if (due && !have.has(rid) && !skip.has(rid)) {
+                    const record = { id: rid, type: 'purchase', date: `${y}-${pad(m)}-${pad(day)}`, category: FIXED_CAT, amount: d.amount, note: `［固定費・${d.tax}］${d.name}`, items: [{ name: d.name, price: d.amount, qty: 1 }], shipping: 0, discount: 0 };
+                    allLedgerData.push(record); enqueue({ type: 'ledger_save', record }); added++;
+                }
+                [y, m] = ymOffset(y, m, 1);
+            }
+        });
+        if (added) showToast(`固定費を${added}件、仕入・経費に入れました`);
+        return added > 0;
+    }
+    function renderFixedList() {
+        const defs = fixedDefs(), box = document.getElementById('fixed-list');
+        const daySel = document.getElementById('fx-day'), taxSel = document.getElementById('fx-tax');
+        if (!daySel.options.length) { daySel.innerHTML = Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${i + 1}日${i === 30 ? '（月末）' : ''}</option>`).join(''); taxSel.innerHTML = TAX_FIXED.map(t => `<option>${t}</option>`).join(''); daySel.value = '25'; }
+        const tot = defs.reduce((t, d) => t + d.amount, 0);
+        box.innerHTML = defs.length ? defs.map(d => `<div class="fx-row"><div class="nm">${esc(d.name)}<small>毎月${d.day}日・${esc(d.tax)}</small></div><b>${yen(d.amount)}</b><button onclick="editFixed(${d.id})">編集</button><button onclick="deleteFixed(${d.id})">やめる</button></div>`).join('') + `<div class="fx-total">毎月の固定費 合計 <b>${yen(tot)}</b></div>`
+            : '<p class="rp-hint" style="margin:6px 0">まだ登録がありません。</p>';
+    }
+    function resetFixedForm() { ['fx-id', 'fx-name', 'fx-amount'].forEach(id => document.getElementById(id).value = ''); document.getElementById('fx-save').textContent = '固定費を追加'; document.getElementById('fx-cancel').style.display = 'none'; }
+    function editFixed(id) {
+        const d = fixedDefs().find(x => x.id === id); if (!d) return;
+        document.getElementById('fx-id').value = id; document.getElementById('fx-name').value = d.name; document.getElementById('fx-amount').value = d.amount;
+        document.getElementById('fx-day').value = d.day; document.getElementById('fx-tax').value = d.tax;
+        document.getElementById('fx-save').textContent = 'この内容で保存'; document.getElementById('fx-cancel').style.display = 'block';
+    }
+    function saveFixed() {
+        const name = document.getElementById('fx-name').value.trim(), amount = parseInt(String(document.getElementById('fx-amount').value).replace(/[^0-9]/g, '')) || 0;
+        if (!name || !amount) return alert('名前と金額を入れてください');
+        const editId = Number(document.getElementById('fx-id').value) || 0, old = allLedgerData.find(r => r.id === editId);
+        const now = new Date(), record = { id: editId || Date.now(), type: 'target_fixed', date: old ? old.date : `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`, category: 'target', amount, note: name,
+            items: [{ name: document.getElementById('fx-tax').value, price: amount, qty: Number(document.getElementById('fx-day').value) }], shipping: 0, discount: 0 };
+        if (old) allLedgerData[allLedgerData.indexOf(old)] = record; else allLedgerData.push(record);
+        enqueue({ type: 'ledger_save', record });
+        resetFixedForm(); applyFixedCosts(); renderAll(); renderFixedList();
+        showToast(old ? '固定費を直しました（これから入る分に使います）' : '固定費を登録しました');
+    }
+    function deleteFixed(id) {
+        const d = fixedDefs().find(x => x.id === id); if (!d || !confirm(`「${d.name}」の自動入力をやめますか？\n（これまでに入った記録は残ります）`)) return;
+        allLedgerData = allLedgerData.filter(r => r.id !== id); enqueue({ type: 'ledger_delete', id });
+        renderAll(); renderFixedList(); showToast('やめました');
+    }
+
+    /* ===== 損益分岐点（この売上をこえると黒字） ===== */
+    function renderBreakEven(prefix, sTotal, pTotal, purchaseAll) {
+        const box = document.getElementById('be-box'); if (!box) return;
+        const defs = fixedDefs(), fixedNow = purchaseAll.filter(r => r.category === FIXED_CAT).reduce((t, r) => t + r.amount, 0);
+        // 粗利率と営業日数は、この月までの3か月で計算（売上 − 固定費以外の仕入）
+        let s3 = 0, v3 = 0, f3 = 0, d3 = 0, n3 = 0;
+        for (let k = -2; k <= 0; k++) {
+            const [y, m] = ymOffset(reportYear, reportMonth, k), pf = `${y}-${pad(m)}`;
+            const rs = allLedgerData.filter(r => r.date.startsWith(pf));
+            const s = rs.filter(r => r.type === 'sales').reduce((t, r) => t + r.amount, 0); if (!s) continue;
+            s3 += s; v3 += rs.filter(r => r.type === 'purchase' && r.category !== FIXED_CAT).reduce((t, r) => t + r.amount, 0);
+            f3 += rs.filter(r => r.type === 'purchase' && r.category === FIXED_CAT).reduce((t, r) => t + r.amount, 0);
+            d3 += new Set(rs.filter(r => r.type === 'sales').map(r => r.date)).size; n3++;
+        }
+        const fixedM = defs.length ? defs.reduce((t, d) => t + d.amount, 0) : (n3 ? Math.round(f3 / n3) : 0);
+        if (!fixedM) { box.innerHTML = '<h5>⚖️ 黒字ライン（損益分岐点）</h5><p class="rp-hint" style="margin:0">「💴 固定費」を登録すると、毎月いくら売れば黒字になるかが出ます。</p>'; return; }
+        if (!s3) { box.innerHTML = ''; return; }
+        const rate = Math.max(0.05, (s3 - v3) / s3), bep = Math.round(fixedM / rate), days = n3 ? Math.max(1, Math.round(d3 / n3)) : 20;
+        const variable = pTotal - fixedNow, gross = sTotal - variable;
+        const now = new Date(), isCur = now.getFullYear() === reportYear && now.getMonth() + 1 === reportMonth;
+        let line;
+        if (sTotal >= bep) line = `<div class="be-line ok">🎉 ${reportMonth}月は黒字ラインをこえました（<b>${yen(sTotal - bep)}</b> 上回り）</div>`;
+        else if (isCur) {
+            const dim = new Date(reportYear, reportMonth, 0).getDate(), left = bep - sTotal;
+            const doneDays = new Set(allLedgerData.filter(r => r.type === 'sales' && r.date.startsWith(prefix)).map(r => r.date)).size;
+            const restDays = Math.max(1, Math.round(days * (dim - now.getDate() + 1) / dim));
+            line = `<div class="be-line">黒字まで あと <b>${yen(left)}</b><br>残りの営業（あと約${restDays}日）で、<b>1日 ${yen(Math.ceil(left / restDays))}</b> ずつ${doneDays ? '' : ''}</div>`;
+        } else line = `<div class="be-line">${reportMonth}月は黒字ラインまで <b>${yen(bep - sTotal)}</b> 足りませんでした</div>`;
+        box.innerHTML = `<h5>⚖️ 黒字ライン（損益分岐点）</h5><div class="be-grid">
+            <div><span>毎月の固定費</span><b>${yen(fixedM)}</b></div>
+            <div><span>粗利率（売上に残る割合）</span><b>${Math.round(rate * 100)}%</b></div>
+            <div><span>黒字になる月の売上</span><b>${yen(bep)}</b></div>
+            <div><span>1日あたり（月${days}日営業）</span><b>${yen(Math.ceil(bep / days))}</b></div>
+            <div><span>${reportMonth}月の仕入（固定費以外）</span><b>${yen(variable)}</b></div>
+            <div><span>${reportMonth}月の固定費</span><b>${yen(fixedNow)}</b></div></div>${line}
+            <p class="be-note">粗利率と営業日数は、直近3か月の記録から計算しています。固定費は「家賃・光熱費など」の区分です。</p>`;
+    }
+
+    /* ===== 確定申告用の1年のまとめ ===== */
+    let taxYear = new Date().getMonth() < 3 ? new Date().getFullYear() - 1 : new Date().getFullYear();
+    const TAX_ORDER = ['仕入金額', '消耗品費', '広告宣伝費', '地代家賃', '水道光熱費', '通信費', '保険料', 'リース料', '支払手数料', '雑費'];
+    function taxCatOf(r) {
+        const c = r.category || '';
+        if (c === '酒類・飲料' || c === '食材・おつまみ') return '仕入金額';
+        if (/消耗品|備品/.test(c)) return '消耗品費';
+        if (c === '広告宣伝費') return '広告宣伝費';
+        if (c === FIXED_CAT) {
+            const t = fixedTag(r.note); if (t) return t;
+            const tx = (r.note || '') + ' ' + (r.items || []).map(i => i.name).join(' ');
+            if (/家賃|賃料|駐車場/.test(tx)) return '地代家賃';
+            if (/電気|ガス|水道|灯油|光熱/.test(tx)) return '水道光熱費';
+            if (/ネット|電話|携帯|スマホ|Wi-?Fi|回線|通信/i.test(tx)) return '通信費';
+            if (/保険/.test(tx)) return '保険料';
+            if (/リース|レンタル/.test(tx)) return 'リース料';
+            return '雑費';
+        }
+        return '雑費';
+    }
+    function renderTax() {
+        document.getElementById('tax-year').textContent = `${taxYear}年（1月〜12月）`;
+        const rs = allLedgerData.filter(r => r.date && r.date.startsWith(taxYear + '-'));
+        const sales = rs.filter(r => r.type === 'sales'), purch = rs.filter(r => r.type === 'purchase');
+        const sTot = sales.reduce((t, r) => t + r.amount, 0), by = {};
+        purch.forEach(r => { const k = taxCatOf(r); by[k] = (by[k] || 0) + r.amount; });
+        const eTot = Object.values(by).reduce((a, b) => a + b, 0);
+        const sByCat = {}; sales.forEach(r => sByCat[r.category] = (sByCat[r.category] || 0) + r.amount);
+        document.getElementById('tax-body').innerHTML = (rs.length ? `<table class="tax-table">
+            <tr class="h"><td colspan="2">収入</td></tr>
+            ${Object.entries(sByCat).map(([k, v]) => `<tr><td>　${esc(k)}</td><td>${yen(v)}</td></tr>`).join('')}
+            <tr class="sum"><td>売上（収入）金額</td><td>${yen(sTot)}</td></tr>
+            <tr class="h"><td colspan="2">経費（決算書の科目ごと）</td></tr>
+            ${TAX_ORDER.filter(k => by[k]).map(k => `<tr><td>${k}</td><td>${yen(by[k])}</td></tr>`).join('')}
+            <tr class="sum"><td>経費の合計</td><td>${yen(eTot)}</td></tr>
+            <tr class="sum"><td>差し引き（所得の目安）</td><td>${yen(sTot - eTot)}</td></tr></table>
+            <button class="btn-submit" style="margin-top:12px; padding:10px; background:#5b7da6; font-size:0.9em;" onclick="downloadTaxCsv()">月ごとの表をダウンロード（CSV）</button>`
+            : '<p class="rp-hint">この年の記録はありません。</p>') +
+            `<p class="rp-hint" style="margin-top:10px">※記録した区分から、青色申告決算書の科目に自動で分けた目安です。月末の在庫（棚卸し）、10万円以上の備品の減価償却、家事按分、青色申告特別控除は入っていません。最終的な金額は、会計ソフトや税理士さんで確認してください。</p>`;
+    }
+    function downloadTaxCsv() {
+        const cols = ['売上', ...TAX_ORDER, '経費合計', '差し引き'], rows = [['月', ...cols]];
+        const tot = cols.map(() => 0);
+        for (let m = 1; m <= 12; m++) {
+            const pf = `${taxYear}-${pad(m)}`, rs = allLedgerData.filter(r => r.date && r.date.startsWith(pf));
+            const s = rs.filter(r => r.type === 'sales').reduce((t, r) => t + r.amount, 0), by = {};
+            rs.filter(r => r.type === 'purchase').forEach(r => { const k = taxCatOf(r); by[k] = (by[k] || 0) + r.amount; });
+            const e = TAX_ORDER.reduce((t, k) => t + (by[k] || 0), 0), vals = [s, ...TAX_ORDER.map(k => by[k] || 0), e, s - e];
+            vals.forEach((v, i) => tot[i] += v); rows.push([`${m}月`, ...vals]);
+        }
+        rows.push(['合計', ...tot]);
+        const csv = '﻿' + rows.map(r => r.join(',')).join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `セレネス_${taxYear}年_まとめ.csv`; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }
 
     /* ===== 目標設定 ===== */
@@ -1064,6 +1268,7 @@
         } else { document.getElementById('monthly-target-display').innerHTML = ''; }
 
         const profit = sTotal - pTotal;
+        renderBreakEven(prefix, sTotal, pTotal, purchaseAll);
         document.getElementById('total-profit').textContent = yen(profit);
         document.getElementById('profit-margin').textContent = sTotal > 0 ? Math.floor((profit / sTotal) * 100) + '%' : '0%';
 
