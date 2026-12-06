@@ -278,7 +278,13 @@
         /* ===== 在庫タブ（#section-inventory の中だけに効く） ===== */
         .tab-btn.active-inventory { background: #2f7d6d; color: white; border-color: #2f7d6d; }
         .tab-btn.active-analysis { background: #3d7a8c; color: white; border-color: #3d7a8c; }
-        @media (max-width: 700px) { .tab-wrapper { display: grid; grid-template-columns: repeat(3, 1fr); } .tab-btn { min-width: 0; } }
+        .tab-btn:not([class*="active-"]) { background: #fff; color: #999; border-color: #e2e2e2; font-weight: normal; }
+        .tab-btn[class*="active-"] { position: relative; box-shadow: 0 3px 8px rgba(0,0,0,0.18); font-size: 0.9em; }
+        .tab-btn[class*="active-"]::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: inherit; }
+        .tab-btn.active-sales::after { border-top-color: #5b7da6; } .tab-btn.active-purchase::after { border-top-color: #d9534f; } .tab-btn.active-report::after { border-top-color: #A68B5B; }
+        .tab-btn.active-calendar::after { border-top-color: #7c5ba6; } .tab-btn.active-inventory::after { border-top-color: #2f7d6d; } .tab-btn.active-analysis::after { border-top-color: #3d7a8c; }
+        .rp-btns .target-btn.on { background: #A68B5B; color: #fff; border-style: solid; }
+        @media (max-width: 700px) { .tab-wrapper { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 10px; } .tab-btn { min-width: 0; } }
         /* 新規のきっかけ */
         .src-box { margin-top: 14px; border: 1px solid #e3e3e3; border-radius: 8px; background: #fafafa; }
         .src-box summary { padding: 11px 12px; font-weight: bold; font-size: 0.9em; color: #3d7a8c; cursor: pointer; }
@@ -499,7 +505,7 @@
         <div id="section-report" style="display: none;">
             <div class="summary-box">
                 <div class="summary-month"><button onclick="changeMonth(-1)">＜ 先月</button><span id="display-month">2026年 3月</span><button onclick="changeMonth(1)">来月 ＞</button></div>
-                <div class="rp-btns"><button class="target-btn" onclick="toggleTargetModal()">🎯 売上目標</button><button class="target-btn" onclick="toggleBox('fixed-settings')">💴 固定費</button><button class="target-btn" onclick="toggleBox('tax-box')">📄 確定申告用</button></div>
+                <div class="rp-btns"><button class="target-btn" id="rb-target" onclick="toggleTargetModal()">🎯 売上目標</button><button class="target-btn" id="rb-fixed" onclick="toggleBox('fixed-settings')">💴 固定費</button><button class="target-btn" id="rb-tax" onclick="toggleBox('tax-box')">📄 確定申告用</button></div>
                 <div id="fixed-settings" class="rp-panel" style="display:none">
                     <button class="rp-x" onclick="toggleBox('fixed-settings')">×</button>
                     <h4>💴 毎月の固定費</h4>
@@ -956,7 +962,8 @@
        自動で入った記録を消した月は type:'target_fixedskip' を残して、もう一度入らないようにする */
     const FIXED_CAT = '家賃・光熱費など';
     const TAX_FIXED = ['地代家賃', '水道光熱費', '通信費', '保険料', 'リース料', '支払手数料', '雑費'];
-    function toggleBox(id) { const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? 'block' : 'none'; if (id === 'fixed-settings') renderFixedList(); if (id === 'tax-box') renderTax(); }
+    function markRpBtns() { [['rb-target', 'target-settings'], ['rb-fixed', 'fixed-settings'], ['rb-tax', 'tax-box']].forEach(([b, p]) => { const el = document.getElementById(p); document.getElementById(b).classList.toggle('on', !!el && el.style.display !== 'none'); }); }
+    function toggleBox(id) { const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? 'block' : 'none'; markRpBtns(); if (id === 'fixed-settings') renderFixedList(); if (id === 'tax-box') renderTax(); }
     const fixedDefs = () => allLedgerData.filter(r => r.type === 'target_fixed').map(r => { const it = (r.items || [])[0] || {}; return { id: r.id, start: r.date, name: r.note || '固定費', amount: Number(r.amount) || 0, day: Math.min(31, Math.max(1, Number(it.qty) || 1)), tax: it.name || '雑費' }; });
     const fixedRecId = (defId, y, m) => Number(defId) * 1000 + (y - 2000) * 12 + m;   // 固定費ごと・月ごとに決まった番号（2台で開いても二重に入らない）
     function fixedTag(note) { const m = /^［固定費・([^］]+)］/.exec(note || ''); return m ? m[1] : ''; }
@@ -1124,11 +1131,12 @@
             document.getElementById('input-target-monthly').value = monthlyTargetFor(monthPrefix()) || '';
             m.style.display = 'block';
         } else { m.style.display = 'none'; }
+        markRpBtns();
     }
     function saveMonthlyTarget() {
         const amt = parseInt(document.getElementById('input-target-monthly').value) || 0;
         saveTargetRecord('target_monthly', `${monthPrefix()}-01`, amt);
-        document.getElementById('target-settings').style.display = 'none';
+        document.getElementById('target-settings').style.display = 'none'; markRpBtns();
     }
     function saveDailyTarget(d) {
         const amt = parseInt(document.getElementById('input-day-target').value) || 0;
