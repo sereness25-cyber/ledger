@@ -599,6 +599,7 @@
                             <div class="input-group"><input id="inv-f-amount" type="text" pattern="[0-9]*" inputmode="numeric" placeholder="例：5600"></div>
                             <label style="display:flex; align-items:center; gap:8px; font-weight:normal; margin-top:10px; cursor:pointer;"><input type="checkbox" id="inv-f-ledger" checked style="width:auto; margin:0;"> 帳簿の「仕入」にも記録する</label>
                         </div>
+                        <label>単価 <span class="inv-hint">（1つあたりの金額・任意。買い物リストの単価に最初から入ります）</span></label><div class="input-group"><input id="inv-f-price" type="text" inputmode="numeric" placeholder="例：1800"></div>
                         <label>メモ <span class="inv-hint">（任意・買う店など）</span></label><input id="inv-f-memo" placeholder="例：業務スーパー">
                         <button class="inv-btn full" onclick="Inv.saveItem()" id="inv-f-save">追加する</button>
                         <button class="inv-btn gray full" onclick="Inv.resetForm()" id="inv-f-cancel" hidden>やめる</button>
@@ -810,7 +811,7 @@ window.Inv = (function () {
         box.innerHTML = grouped(list).map(([c, arr]) => `<div class="inv-cat">${h(c)}<small>${arr.length}品目</small></div>` + arr.map(i => `
             <div class="inv-row ${isLow(i) ? 'low' : ''}">
                 <div class="inv-main" onclick="Inv.detail('${h(i.id)}')" style="cursor:pointer"><div class="inv-name">${h(i.name)}${isLow(i) ? '<span class="inv-low">発注</span>' : ''} <span class="inv-more">詳細 ›</span></div>
-                    <div class="inv-sub">${hasRe(i) ? `発注点 ${fmt(i.reorder)}${h(i.unit)}` : ''}${i.memo ? '　' + h(i.memo) : ''}</div></div>
+                    <div class="inv-sub">${hasRe(i) ? `発注点 ${fmt(i.reorder)}${h(i.unit)}` : ''}${memoText(i) ? '　' + h(memoText(i)) : ''}</div></div>
                 <button class="inv-step" onclick="Inv.step('${h(i.id)}',-1)" aria-label="${h(i.name)}を1減らす">−</button>
                 <div class="inv-qty" onclick="Inv.openSheet('${h(i.id)}')"><b>${fmt(i.qty)}</b><small>${h(i.unit)}</small></div>
                 <button class="inv-step" onclick="Inv.step('${h(i.id)}',1)" aria-label="${h(i.name)}を1増やす">＋</button>
@@ -825,6 +826,10 @@ window.Inv = (function () {
     const suggest = (it) => Math.max(1, Math.ceil((hasRe(it) ? Math.max(it.reorder * 2, it.reorder + 1) : 1) - it.qty));
     if (!shop.add) shop.add = []; if (!shop.hide) shop.hide = []; let shopF = 'all';
     // 前に買ったときの単価（履歴の「入庫」で金額を入れたもの）
+    // 品目に登録した「いつもの単価」は、メモの最後に［単価:1800］の形で保存（画面には出さない）
+    const PRICE_RE = /\s*［単価:(\d+(?:\.\d+)?)］\s*$/;
+    const memoText = (it) => String((it && it.memo) || '').replace(PRICE_RE, '');
+    const priceOf = (it) => { const m = PRICE_RE.exec(String((it && it.memo) || '')); return m ? Number(m[1]) : null; };
     function lastUnit(id) { const l = logs.find(x => x.id === id && Number(x.amount) > 0 && Number(x.delta) > 0); return l ? Math.round(Number(l.amount) / Number(l.delta)) : null; }
     // リストに入っているもの：発注点より少ない品目（✕で外したもの以外）＋在庫から足した品目＋手で追加したもの
     function shopEntries() {
@@ -832,7 +837,7 @@ window.Inv = (function () {
         const out = [], seen = new Set();
         items.filter(i => isLow(i) && !shop.hide.includes(i.id)).concat(items.filter(i => shop.add.includes(i.id))).forEach(i => {
             if (seen.has(i.id)) return; seen.add(i.id);
-            out.push({ key: i.id, it: i, name: i.name, cat: i.category || 'その他', unit: i.unit || '', defQty: suggest(i), sub: `今 ${fmt(i.qty)}${i.unit || ''}${hasRe(i) ? `／発注点 ${fmt(i.reorder)}` : ''}${i.memo ? '　' + i.memo : ''}`, past: lastUnit(i.id) });
+            out.push({ key: i.id, it: i, name: i.name, cat: i.category || 'その他', unit: i.unit || '', defQty: suggest(i), sub: `今 ${fmt(i.qty)}${i.unit || ''}${hasRe(i) ? `／発注点 ${fmt(i.reorder)}` : ''}${memoText(i) ? '　' + memoText(i) : ''}`, past: priceOf(i) ?? lastUnit(i.id), pastKind: priceOf(i) != null ? '登録' : '前回' });
         });
         shop.extra.forEach(x => out.push({ key: x.key, ex: x, name: x.name, cat: x.cat || 'その他（在庫外）', unit: '', defQty: 1, sub: '', past: null }));
         out.forEach(e => {
@@ -849,7 +854,7 @@ window.Inv = (function () {
             <div class="shop-nm"${e.it ? ` onclick="Inv.detail('${h(e.key)}')" style="cursor:pointer"` : ''}><b>${h(e.name)}${e.it ? ' <span class="inv-more">詳細 ›</span>' : ''}</b>${e.sub ? `<small>${h(e.sub)}</small>` : ''}</div>
             <div class="shop-amt">${e.amount != null ? yen(e.amount) : '<small>金額未入力</small>'}</div>
             <div class="shop-calc"><input type="text" inputmode="decimal" value="${h(isFinite(e.qty) ? fmt(e.qty) : '')}" onchange="Inv.shopSet('${h(e.key)}','qty',this.value)" aria-label="数">${h(e.unit) || '個'} ×
-                <input type="text" inputmode="numeric" class="yen${e.fromPast ? ' past' : ''}" placeholder="単価" value="${h(e.unitStr)}" onchange="Inv.shopSet('${h(e.key)}','unit',this.value)" aria-label="単価">円${e.fromPast ? '<small>（前回）</small>' : ''}
+                <input type="text" inputmode="numeric" class="yen${e.fromPast ? ' past' : ''}" placeholder="単価" value="${h(e.unitStr)}" onchange="Inv.shopSet('${h(e.key)}','unit',this.value)" aria-label="単価">円${e.fromPast ? `<small>（${e.pastKind || '前回'}）</small>` : ''}
                 <button class="shop-x" onclick="Inv.removeShop('${h(e.key)}')" aria-label="${h(e.name)}をリストから削除">削除</button></div></div>`;
     }
     function renderShop() {
@@ -939,15 +944,15 @@ window.Inv = (function () {
             <div class="dt-sub">${h(it.category || 'その他')}${it.unit ? '・単位：' + h(it.unit) : ''}</div>
             <div class="dt-big"><div>今の数<b>${fmt(it.qty)}<small style="font-size:12px;color:#888">${h(it.unit)}</small></b></div><div>発注点<b>${hasRe(it) ? fmt(it.reorder) : '-'}</b></div><div class="${state[0]}">状態<b>${state[1]}</b></div></div>
             <div class="dt-h">💴 値段</div>
-            <div class="dt-price"><div>前回の単価<b>${last != null ? yen(last) : '-'}</b></div><div>平均の単価<b>${avg != null ? yen(avg) : '-'}</b>${buys.length ? `<small>${buys.length}回の平均</small>` : ''}</div>
-                <div class="shop" style="grid-column:1/3">🛒 買い物リストに入れた金額<b>${shopTxt}</b>${inShop && st.unit ? '' : (inShop && inShop.fromPast ? '<small>（前回の単価で計算）</small>' : '')}</div></div>
+            <div class="dt-price">${priceOf(it) != null ? `<div style="grid-column:1/3;border-color:#bfe0d6;background:#f1faf6">登録の単価（品目の編集で変更）<b>${yen(priceOf(it))}</b></div>` : ''}<div>前回の単価<b>${last != null ? yen(last) : '-'}</b></div><div>平均の単価<b>${avg != null ? yen(avg) : '-'}</b>${buys.length ? `<small>${buys.length}回の平均</small>` : ''}</div>
+                <div class="shop" style="grid-column:1/3">🛒 買い物リストに入れた金額<b>${shopTxt}</b>${inShop && st.unit ? '' : (inShop && inShop.fromPast ? `<small>（${inShop.pastKind === '登録' ? '登録の単価' : '前回の単価'}で計算）</small>` : '')}</div></div>
             <div class="dt-h">🧾 買ったときの記録</div>
             ${buys.length ? `<table class="dt-tbl"><tr><th>日付</th><th>数</th><th style="text-align:right">金額</th><th style="text-align:right">単価</th></tr>${buys.slice(0, 15).map(l => `<tr><td>${h(String(l.at).slice(0, 10).replace(/-/g, '/'))}${l.note ? `<br><small style="color:#999">${h(l.note)}</small>` : ''}</td><td>${fmt(l.delta)}${h(it.unit)}</td><td class="n">${yen(l.amount)}</td><td class="n">${yen(unitOf(l))}</td></tr>`).join('')}</table>` : '<div class="dt-none">まだ金額つきの記録はありません。買い物リストで単価を入れて「買い物おわり」にすると、ここに残ります。</div>'}
             <div class="dt-h">📦 入庫・使用の履歴</div>
             ${lg.length ? `<table class="dt-tbl"><tr><th>日時</th><th>内容</th><th style="text-align:right">数</th><th style="text-align:right">残り</th></tr>${lg.slice(0, 12).map(l => `<tr><td>${h(String(l.at).slice(5, 16).replace('-', '/'))}</td><td>${h(l.reason)}${l.note ? `<small style="color:#999"> ${h(l.note)}</small>` : ''}</td><td class="n ${l.delta >= 0 ? 'pl' : 'mi'}">${l.delta > 0 ? '+' : ''}${fmt(l.delta)}</td><td class="n">${fmt(l.after)}</td></tr>`).join('')}</table>` : '<div class="dt-none">履歴はまだありません</div>'}
-            ${it.memo ? `<div class="dt-h">📝 メモ</div><div class="dt-memo">${h(it.memo)}</div>` : ''}
+            ${memoText(it) ? `<div class="dt-h">📝 メモ</div><div class="dt-memo">${h(memoText(it))}</div>` : ''}
             <div class="rc-acts">${inShop ? `<button onclick="Inv.closeDetail();Inv.tab('shop')">🛒 買い物リストへ</button>` : `<button onclick="Inv.addFromStock('${h(id)}');Inv.detail('${h(id)}');showToast('買い物リストに入れました')">🛒 リストに入れる</button>`}<button class="pri" style="background:#2f7d6d;border-color:#2f7d6d" onclick="Inv.closeDetail();Inv.openSheet('${h(id)}')">入庫・使用</button></div>
-            <div class="rc-acts" style="margin-top:8px"><button onclick="Inv.closeDetail();Inv.tab('items');Inv.editItem('${h(id)}')">✏️ 品目を編集</button></div>`;
+            <div class="rc-acts" style="margin-top:8px"><button onclick="Inv.closeDetail();Inv.tab('items');Inv.editItem('${h(id)}')">✏️ 品目・単価を編集</button></div>`;
         closeDetail();
         const ov = document.createElement('div'); ov.className = 'rc-ov'; ov.id = 'dt-ov'; ov.innerHTML = `<div class="rc-sheet dt-sheet">${html}</div>`;
         ov.addEventListener('click', e => { if (e.target === ov) closeDetail(); }); document.body.appendChild(ov); document.body.style.overflow = 'hidden';
@@ -998,7 +1003,7 @@ window.Inv = (function () {
     }
     function renderItems() {
         $('inv-item-list').innerHTML = grouped(items).map(([c, arr]) => `<div class="inv-cat">${h(c)}<small>${arr.length}品目</small></div>` + arr.map(i => `
-            <div class="inv-row"><div class="inv-main"><div class="inv-name">${h(i.name)}</div><div class="inv-sub">${fmt(i.qty)}${h(i.unit)}${hasRe(i) ? `・発注点 ${fmt(i.reorder)}` : ''}${i.memo ? '・' + h(i.memo) : ''}</div></div>
+            <div class="inv-row"><div class="inv-main"><div class="inv-name">${h(i.name)}</div><div class="inv-sub">${fmt(i.qty)}${h(i.unit)}${hasRe(i) ? `・発注点 ${fmt(i.reorder)}` : ''}${priceOf(i) != null ? '・単価 ' + yen(priceOf(i)) : ''}${memoText(i) ? '・' + h(memoText(i)) : ''}</div></div>
             <button class="inv-btn sub" onclick="Inv.editItem('${h(i.id)}')">編集</button><button class="inv-btn red" onclick="Inv.deleteItem('${h(i.id)}')">削除</button></div>`).join('')).join('');
     }
 
@@ -1086,7 +1091,7 @@ window.Inv = (function () {
 
     // 品目
     function resetForm() {
-        ['inv-f-id', 'inv-f-name', 'inv-f-unit', 'inv-f-qty', 'inv-f-reorder', 'inv-f-memo', 'inv-f-amount'].forEach(id => $(id).value = '');
+        ['inv-f-id', 'inv-f-name', 'inv-f-unit', 'inv-f-qty', 'inv-f-reorder', 'inv-f-memo', 'inv-f-amount', 'inv-f-price'].forEach(id => $(id).value = ''); $('inv-f-price').placeholder = '例：1800';
         $('inv-f-ledger').checked = true; $('inv-f-buy').style.display = '';
         $('inv-form-title').textContent = '品目を追加'; $('inv-f-save').textContent = '追加する'; $('inv-f-cancel').hidden = true;
         $('inv-f-qty-wrap').style.visibility = 'visible';
@@ -1094,7 +1099,7 @@ window.Inv = (function () {
     function editItem(id) {
         const it = items.find(x => x.id === id); if (!it) return;
         $('inv-f-id').value = it.id; $('inv-f-cat').value = it.category || 'その他'; $('inv-f-name').value = it.name; $('inv-f-unit').value = it.unit || '';
-        $('inv-f-reorder').value = hasRe(it) ? it.reorder : ''; $('inv-f-memo').value = it.memo || '';
+        $('inv-f-reorder').value = hasRe(it) ? it.reorder : ''; $('inv-f-memo').value = memoText(it); $('inv-f-price').value = priceOf(it) ?? ''; $('inv-f-price').placeholder = lastUnit(it.id) != null ? `前回 ${lastUnit(it.id)}` : '例：1800';
         $('inv-form-title').textContent = `「${it.name}」を編集`; $('inv-f-save').textContent = '上書き保存'; $('inv-f-cancel').hidden = false;
         $('inv-f-qty-wrap').style.visibility = 'hidden';   // 数は「在庫」タブで変える（履歴に残すため）
         $('inv-f-buy').style.display = 'none';            // 仕入れ金額は、追加するときと「入庫」のときだけ
@@ -1108,13 +1113,17 @@ window.Inv = (function () {
         if (!id && items.some(x => x.name === name) && !confirm(`「${name}」はすでにあります。もう1つ追加しますか？`)) return;
         const amtRaw = $('inv-f-amount').value.trim(), amount = amtRaw ? toNum(amtRaw) : NaN;
         if (!id && amtRaw && !(amount >= 0)) return alert('仕入れ金額は数字で入れてください');
-        const item = { id, category: $('inv-f-cat').value, name, unit: $('inv-f-unit').value.trim(), qty: q ? toNum(q) : 0, reorder: r ? toNum(r) : null, memo: $('inv-f-memo').value.trim() };
+        const prRaw = $('inv-f-price').value.trim(), pr = prRaw ? toNum(prRaw) : NaN;
+        if (prRaw && !(pr >= 0)) return alert('単価は数字で入れてください');
+        const memo = $('inv-f-memo').value.trim().replace(PRICE_RE, '') + (prRaw ? ` ［単価:${Math.round(pr * 100) / 100}］` : '');
+        const old = id ? items.find(x => x.id === id) : null;
+        const item = { id, category: $('inv-f-cat').value, name, unit: $('inv-f-unit').value.trim(), qty: old ? old.qty : (q ? toNum(q) : 0), reorder: r ? toNum(r) : null, memo: memo.trim() };
         if (!id && amount > 0) item.amount = amount;
         const toLedger = !id && amount > 0 && $('inv-f-ledger').checked;
         status('↻ 保存中');
         try {
             const j = await api({ type: 'inv_save_item', item }); items = j.items;
-            if (toLedger) addPurchase(item, item.qty, amount, item.memo);
+            if (toLedger) addPurchase(item, item.qty, amount, memoText(item));
             resetForm(); renderAll(); status('✓ 保存しました'); showToast(id ? '上書き保存しました' : '追加しました' + (toLedger ? '（仕入にも記録）' : '')); reload();
         }
         catch (e) { status('⚠️ 保存できませんでした'); alert('保存できませんでした：' + e.message); }
@@ -1130,7 +1139,7 @@ window.Inv = (function () {
     window.addEventListener('pagehide', () => { Object.keys(pending).forEach(id => { const d = pending[id]; if (d && navigator.sendBeacon) navigator.sendBeacon(API, new Blob([JSON.stringify({ pass: PASS, type: 'inv_adjust', id, delta: d, reason: d > 0 ? '入庫' : '使用' })], { type: 'text/plain' })); }); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && PASS && opened && !Object.keys(pending).length && document.getElementById('section-inventory').style.display !== 'none') reload(); });
 
-    function priceList() { return items.map(i => ({ name: i.name, unit: i.unit, price: lastUnit(i.id) })); }
+    function priceList() { return items.map(i => ({ name: i.name, unit: i.unit, price: priceOf(i) ?? lastUnit(i.id) })); }
     return { detail, closeDetail, clearShop, importOld, priceList, open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
 })();
 
