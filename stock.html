@@ -647,6 +647,11 @@
     const yen = (n) => '¥' + (Number(n) || 0).toLocaleString();
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     let allLedgerData = [], ledgerLoaded = false;
+    // レシピも、前に読み込んだものをすぐ表示（帳簿のデータ全体は、後ろで読み込む）
+    const RC_CACHE = 'stock_recipes_v1';
+    try { const c = JSON.parse(localStorage.getItem(RC_CACHE) || 'null'); if (Array.isArray(c)) { allLedgerData = applyPendingSafe(c); ledgerLoaded = true; } } catch (e) {}
+    function applyPendingSafe(l) { try { return applyPending(l); } catch (e) { return l; } }
+    function saveRecipeCache() { try { localStorage.setItem(RC_CACHE, JSON.stringify(allLedgerData.filter(r => r.type === 'target_recipe'))); } catch (e) {} }
     const renderReport = () => {}, renderCalendar = () => {}, renderTodayStatus = () => {};   // 帳簿の画面はこのファイルにはない
 
     const QKEY = 'ledger_pending_v1';   // 帳簿と同じ控え（どちらのアプリを開いても送られる）
@@ -694,7 +699,7 @@
         return fetch(GAS_URL + '?pass=' + encodeURIComponent(ledgerPass())).then(r => r.json()).then(data => {
             if (data && data.status === 'error') return;
             allLedgerData = applyPending((data.ledger || []).map(r => { if (r.date && String(r.date).includes('T')) r.date = ymd(new Date(r.date)); r.amount = Number(r.amount) || 0; return r; }));
-            ledgerLoaded = true; if (window.Rc && curTab === 'recipe') Rc.render();
+            ledgerLoaded = true; saveRecipeCache(); if (window.Rc && curTab === 'recipe') Rc.render();
         }).catch(() => {});
     }
     let toastTimer;
@@ -751,20 +756,29 @@ window.Inv = (function () {
         let saved = ''; try { saved = localStorage.getItem(PASS_KEY) || ''; } catch (e) {}
         if (saved) unlock(saved);
     }
+    // 前に読み込んだ在庫をこの端末に覚えておき、2回目からはすぐ表示（最新は後ろで読み込む）
+    const CACHE_KEY = 'stock_cache_v1';
+    function cacheSave() { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items, logs: logs.slice(0, 300) })); } catch (e) {} }
+    function cacheLoad() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
+    function showBody() { $('inv-lock').hidden = true; $('inv-body').hidden = false; $('inv-lock-msg').textContent = ''; }
     async function unlock(saved) {
         PASS = saved || $('inv-pass').value.trim();
         if (!PASS) return;
-        $('inv-lock-msg').textContent = '確認中…';
+        const c = saved && cacheLoad();
+        if (c && Array.isArray(c.items)) { items = c.items; logs = c.logs || []; showBody(); resetForm(); renderAll(); status('↻ 最新を読み込み中'); }
+        else $('inv-lock-msg').textContent = '確認中…';
         try {
             const j = await api({ type: 'inv_list' });
             try { localStorage.setItem(PASS_KEY, PASS); } catch (e) {}
             if (typeof ledgerLoaded !== 'undefined' && !ledgerLoaded) loadLedger();
             items = j.items; logs = j.logs;
-            $('inv-lock').hidden = true; $('inv-body').hidden = false; $('inv-lock-msg').textContent = '';
-            resetForm(); renderAll(); status('');
+            showBody(); if (!c) resetForm(); renderAll(); status('');
         } catch (e) {
-            $('inv-lock-msg').textContent = String(e.message).includes('合言葉') ? '合言葉が違います' : '読み込めませんでした（' + e.message + '）';
-            if (saved) { try { localStorage.removeItem(PASS_KEY); } catch (x) {} }
+            const bad = String(e.message).includes('合言葉');
+            if (c && !bad) { status('⚠️ 最新を読み込めませんでした（前の内容を表示中）'); return; }
+            $('inv-lock').hidden = false; $('inv-body').hidden = true;
+            $('inv-lock-msg').textContent = bad ? '合言葉が違います' : '読み込めませんでした（' + e.message + '）';
+            if (saved && bad) { try { localStorage.removeItem(PASS_KEY); localStorage.removeItem(CACHE_KEY); } catch (x) {} }
         }
     }
     async function reload() {
@@ -786,7 +800,7 @@ window.Inv = (function () {
         const fc = $('inv-f-cat'), v2 = fc.value; fc.innerHTML = cats().map(c => `<option>${h(c)}</option>`).join(''); if (v2) fc.value = v2;
         const lf = $('inv-log-filter'), v3 = lf.value; lf.innerHTML = '<option value="">すべての品目</option>' + items.map(i => `<option value="${h(i.id)}">${h(i.name)}</option>`).join(''); lf.value = v3;
     }
-    function renderAll() { fillSelects(); renderStock(); renderShop(); renderLogs(); renderItems(); oldBanner(); }
+    function renderAll() { fillSelects(); renderStock(); renderShop(); renderLogs(); renderItems(); oldBanner(); cacheSave(); }
     function renderStock() {
         const q = $('inv-q').value.trim().toLowerCase(), cf = $('inv-cat-filter').value, box = $('inv-stock-list');
         const low = items.filter(isLow).length, b = $('inv-shop-badge'); b.hidden = !low; b.textContent = low;
@@ -1154,6 +1168,7 @@ const Rc = (() => {
     function filter(c) { cat = c; render(); }
     function render() {
         if (typeof ledgerLoaded !== 'undefined' && !ledgerLoaded) { $('rc-chips').style.display = 'none'; $('rc-list').innerHTML = '<div class="rc-empty">レシピを読み込み中…<br><small>在庫タブで合言葉を入れると読み込めます</small></div>'; return; }
+        if (typeof saveRecipeCache === 'function') saveRecipeCache();
         const list = all(), q = ($('rc-q').value || '').trim().toLowerCase();
         chips(list);
         const show = list.filter(r => (!cat || r.c === cat) && (!q || (r.n + ' ' + r.ing.map(x => x[0]).join(' ') + ' ' + r.m).toLowerCase().includes(q)));
