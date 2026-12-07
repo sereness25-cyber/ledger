@@ -295,6 +295,8 @@
         .rc-rate { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: bold; background: #eaf4ee; color: #2f7d4f; }
         .rc-rate.mid { background: #fff4dc; color: #a06a00; }
         .rc-rate.hi { background: #fde8e7; color: #c0392b; }
+        .rc-imp { display: flex; align-items: center; gap: 10px; background: #fff4e6; border: 1px solid #f0d2a8; border-radius: 12px; padding: 12px; margin-bottom: 10px; font-size: 13.5px; line-height: 1.6; }
+        .rc-imp button { flex: none; border: 0; border-radius: 8px; background: #8a5a3c; color: #fff; font-weight: bold; padding: 10px 14px; font-size: 14px; cursor: pointer; }
         .rc-empty { text-align: center; color: #999; padding: 30px 10px; background: #fff; border-radius: 12px; border: 1px dashed #ddd; line-height: 1.8; }
         .rc-ov { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
         .rc-sheet { background: #fffaf5; width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); box-sizing: border-box; -webkit-overflow-scrolling: touch; }
@@ -2048,6 +2050,15 @@ const Rc = (() => {
     const CATS = ['カクテル', 'ハイボール・サワー', 'ウイスキー・焼酎', 'ソフトドリンク', 'コーヒー・ティー', 'フード・スイーツ', 'その他'];
     const ICON = { 'カクテル': '🍸', 'ハイボール・サワー': '🥃', 'ウイスキー・焼酎': '🥃', 'ソフトドリンク': '🧃', 'コーヒー・ティー': '☕️', 'フード・スイーツ': '🍰', 'その他': '📝' };
     let cat = '', photo = null, curId = 0;
+    // 前に使っていた「セレネスのレシピ帳」（2026/12/7時点・12件）。まだ入っていないものだけ、ボタンひとつで取り込む
+    const OLD_BOOK = [{"n": "プリン", "c": "フード・スイーツ", "g": "", "ing": [["牛乳", "400ml", 0], ["砂糖", "35g", 0], ["卵黄", "2個", 0], ["コーンスターチ", "", 0]], "st": "鍋に牛乳、砂糖、卵黄1個、㊙️【リンクのこれ】を入れてよく混ぜる。\n弱火で混ぜながら加熱し、もったりするまで煮詰める。\n容器に流し、粗熱を取って冷蔵庫で2時間ほど冷やし固める。\n固まったら三角形に切り、表面に残りの卵黄を塗る。\nエアフライヤー180℃で10〜15分、こんがり焼いたら完成！🍮", "m": ""}, {"n": "カルボクリームサンド", "c": "フード・スイーツ", "g": "", "ing": [["食パン（8枚切り）", "2枚", 0], ["市販のホワイトソース", "35g", 0], ["ピザ用チーズ", "20g", 0], ["粗びき黒こしょう", "少々", 0], ["粉チーズ", "3g（お好みで）", 0]], "st": "ホワイトソースにベーコン、粉チーズ、黒こしょうを混ぜる。\n食パン1枚をホットサンドメーカーに置く。\n左右の三角形部分に②を半量ずつのせる。\nピザ用チーズを10gずつのせる。\nもう1枚の食パンで挟む。\nホットサンドメーカーで説明書に従って焼く。\n中心まで十分に温まったら、三角形2個に切って完成！", "m": ""}, {"n": "ハムたまごサンド", "c": "フード・スイーツ", "g": "", "ing": [["食パン（8枚切り）", "2枚", 0], ["ロースハム", "2枚", 0], ["市販のたまごフィリング", "40g", 0], ["マヨネーズ", "5g", 0]], "st": "ロースハムをそれぞれ半分に切る。\n食パン1枚の内側に、マヨネーズ5gを薄く塗る。\nホットサンドメーカーに食パンを1枚置く。\n左右の三角形部分に、ハムを1枚分ずつのせる。\nたまごフィリングを20gずつのせる。\nもう1枚の食パンを重ねる。\nホットサンドメーカーで説明書に従って焼く。\nパンがこんがり焼け、具材の中心まで十分に温まったら完成！", "m": ""}, {"n": "照り焼きチキンたまご", "c": "フード・スイーツ", "g": "", "ing": [["食パン（8枚切り）", "2枚", 0], ["たまごフィリング", "30g", 0], ["焼き鳥缶（たれ味）", "30g", 0], ["ピザ用チーズ", "10g", 0]], "st": "焼き鳥缶の中身を電子レンジ対応容器に移し、商品表示に従って温める。\n食パン1枚をホットサンドメーカーに置く。\nたまごフィリング30gを、左右の三角形部分に15gずつのせる。\n温めた焼き鳥を、それぞれ15gずつのせる。\nピザ用チーズを、それぞれ5gずつのせる。\nもう1枚の食パンを重ねる。\nホットサンドメーカーを閉じ、説明書に従って焼く。\nパンの表面がこんがり焼けたら取り出す。\n中央の圧着線に沿って切り分け、三角形2個にする。", "m": "・パン耳は切らない。\n・具材は中央の圧着部分とパンの端を避けて置く。\n・たれが多いとパンが柔らかくなりすぎるので注意。\n・焼き鳥は細かくほぐすと食べやすい。\n・たまごフィリングは加熱対応の商品を使用し、中心まで十分に温める。\n・焼きすぎるとパンが硬くなるので注意する"}, {"n": "コーンスープ", "c": "フード・スイーツ", "g": "", "ing": [["コーンクリーム", "200g", 0], ["牛乳", "200ml", 0], ["バター", "5g", 0], ["塩", "少々", 0], ["こしょう", "お好みで", 0]], "st": "深めの耐熱ボウルに、コーンクリームと牛乳を入れてよく混ぜる。\nふんわりラップをして、600Wのレンジで2分加熱する。\n一度よく混ぜ、全体が温まるまで30秒〜1分ずつ追加で加熱する。\nバターを溶かし、塩・こしょうで味を整えたら完成。", "m": "コーンスープの隠し味候補20選\n\n1. 白みそ：小さじ1/2\n   甘みとうまみを足す。\n\n2. しょうゆ：2〜3滴\n   風味に深みを出す。\n\n3. 白だし：小さじ1/2\n   和風のうまみを加える。\n\n4. オイスターソース：小さじ1/4\n   濃いうまみとコクを加える。\n\n5. 液体塩こうじ：小さじ1/2\n   塩味とうまみを補う。\n\n6. ナンプラー：1〜2滴\n   うまみに奥行きを出す。\n\n7. クリームチーズ：10g\n   濃厚でまろやかな味にする。\n\n8. マスカルポーネ：大さじ1\n   ミルクのコクとなめらかさを足す。\n\n9. 生クリーム：大さじ1〜2\n   リッチな口当たりにする。\n\n10. 練乳：小さじ1/2\n    甘みとミルク感を足す。\n\n11. ココナッツミルク：大さじ1\n    ほのかな南国風の香りとコクを足す。\n\n12. 無糖ピーナッツバター：小さじ1/2\n    ナッツの風味と濃厚さを加える。\n\n13. 白練りごま：小さじ1/2\n    香ばしさとまろやかさを足す。\n\n14. 炒め玉ねぎペースト：大さじ1\n    玉ねぎの甘みとコクを加える。\n\n15. おろしにんにく：チューブ2〜3mm\n    加熱前に入れ、風味を足す。\n\n16. ごま油：1〜2滴\n    仕上げに加え、香ばしい中華風にする。\n\n17. オリーブオイル：小さじ1/2\n    仕上げに加え、香りとコクを足す。\n\n18. トリュフオイル：まず1滴\n    仕上げに加え、華やかな香りを足す。\n\n19. はちみつ：小さじ1/2\n    甘さを補い、やさしい味にする。\n\n20. メープルシロップ：小さじ1/2\n    甘みと独特の香りを加える。\n\n※塩は隠し味を加えたあと、最後に調整する。"}, {"n": "味噌バターチーズホットサンド", "c": "フード・スイーツ", "g": "", "ing": [["食パン（8枚切り）", "2枚", 0], ["味噌", "5g", 0], ["バター", "10g", 0], ["ピザ用チーズ", "20g", 0], ["砂糖", "2g", 0]], "st": "バターを柔らかくし、味噌と砂糖を加えてよく混ぜる。\n食パン2枚の内側に味噌バターを薄く塗る。\n食パン1枚をホットサンドメーカーに置く。\n左右の三角形部分にピザ用チーズを10gずつのせる。\nもう1枚の食パンを重ねる。\nホットサンドメーカーを閉じ、説明書に従って焼く。\nパンがこんがり焼け、チーズが溶けたら取り出す。\n中央の圧着線に沿って切り分け、三角形2個にする。", "m": ""}, {"n": "とろふわフレンチトースト", "c": "フード・スイーツ", "g": "", "ing": [["厚切り食パン（4枚切り）", "1枚", 0], ["卵", "1個", 0], ["牛乳", "150ml", 0], ["砂糖", "小さじ1", 0], ["バター", "10g", 0], ["練乳", "", 0]], "st": "卵、牛乳、砂糖、練乳をよく混ぜる。\n食パンを卵液に浸し、冷蔵庫で1〜2時間ほど置いて中まで染み込ませる。途中で裏返す。\nフライパンにバターを溶かし、食パンを入れる。\n弱火で蓋をして片面5〜6分ずつ、両面をこんがり焼く。\n中まで火が通ったらお皿に盛り、お好みでフルーツやはちみつを添えて完成！🍞🍓✨", "m": "厚切り食パンをじっくり浸すと、中までしっとりふわとろになるよ🥹"}, {"n": "ミルクもち", "c": "フード・スイーツ", "g": "", "ing": [["牛乳", "160ml", 0], ["砂糖", "20g", 0], ["きな粉", "大さじ2", 0], ["もち粉", "", 0]], "st": "耐熱ボウルに牛乳、砂糖、㊙️【これ】を入れ、ダマがなくなるまで混ぜる。\nふんわりラップをして600Wのレンジで1分30秒加熱し、よく混ぜる。\nさらに1分加熱して混ぜ、もちもちになるまで30秒ずつ追加で加熱する。\n粗熱を取り、スプーンですくってきな粉の上にのせる。\nきな粉をたっぷりまぶしたら完成！🥛🍡✨", "m": "オーブンもお鍋も不要！柔らかくてよく伸びるミルクもちが楽しめるよ🥹"}, {"n": "雲パン", "c": "フード・スイーツ", "g": "", "ing": [["卵白", "3個分", 0], ["砂糖", "20g", 0], ["コーンスターチ", "", 0]], "st": "卵白をハンドミキサーで泡立て、砂糖を少しずつ加える。\nツノが立つまで泡立てたら、㊙️【これ】を加えて優しく混ぜる。\nクッキングシートに丸くふんわり盛り付ける。\n予熱したオーブン150℃で25〜30分、表面がこんがりするまで焼いたら完成！☁️🍞✨\nエアフライヤーなら140℃で18〜22分を目安に焼いてね！", "m": ""}, {"n": "おしるこ", "c": "フード・スイーツ", "g": "", "ing": [["つぶあん", "100g", 0], ["水", "120ml", 0], ["切り餅", "1個", 0], ["塩", "ひとつまみ", 0]], "st": "切り餅を4等分に切る。\n深めの耐熱容器につぶあんと水を入れ、よく混ぜる。\n切り餅を加え、ふんわりラップをする。\n電子レンジ600Wで1分30秒加熱する。\n一度取り出して混ぜ、さらに30秒ずつ加熱する。\nお餅の中心まで柔らかくなったら、塩を加えて混ぜる。\n器に盛り付けて完成。", "m": ""}, {"n": "さばサンド", "c": "フード・スイーツ", "g": "", "ing": [["食パン（8枚切り）", "2枚", 0], ["サバ味噌煮缶", "50g（身の部分）", 0], ["マヨネーズ", "12g", 0]], "st": "サバ味噌煮缶から身を取り出し、汁気を軽く切る。\n骨を確認しながら、フォークで細かくほぐす。\nほぐしたサバにマヨネーズ12gを加え、よく混ぜる。\n食パン1枚をホットサンドメーカーに置く。\n左右の三角形部分に、さば味噌マヨを半量ずつのせる。\nもう1枚の食パンを重ねる。\nホットサンドメーカーを閉じ、説明書に従って焼く。\nパンに焼き色がつき、具材の中心まで十分に温まったら取り出す。", "m": ""}, {"n": "ハニーチーズトースト", "c": "フード・スイーツ", "g": "", "ing": [["食パン（6枚切り）", "1枚", 0], ["ピザ用チーズ", "25g", 0], ["バター", "5g", 0], ["はちみつ", "10g", 0]], "st": "食パンの耳は切らずに、そのまま使用する。\n食パンの表面にバター5gを薄く塗る。\nピザ用チーズ25gを全体に広げる。 ※パンの端から少し内側にのせる。\nノンフライヤーを180℃に設定し、4〜6分を目安に焼く。 ※チーズが溶けて、表面に焼き色がついたら完成。 ※チーズが風で飛ばないよう、最初は様子を見る。\n焼き上がったら、はちみつ10gを全体にかける。", "m": ""}];
+    const missingOld = () => { const have = new Set(all().map(r => r.n)); return OLD_BOOK.filter(r => !have.has(r.n)); };
+    function importOld() {
+        const list = missingOld(); if (!list.length) return;
+        const base = Date.now();
+        list.forEach((d, i) => { const record = { id: base + i, type: 'target_recipe', date: todayStr, category: 'target', amount: 0, note: JSON.stringify(d), items: [], shipping: 0, discount: 0 }; allLedgerData.push(record); enqueue({ type: 'ledger_save', record }); });
+        render(); showToast(`前のレシピ帳から${list.length}件を取り込みました`);
+    }
     const $ = (id) => document.getElementById(id);
     function parse(r) { let d = {}; try { d = JSON.parse(r.note || '{}') || {}; } catch (e) {} return { id: r.id, price: Number(r.amount) || 0, n: d.n || '（名前なし）', c: d.c || 'その他', g: d.g || '', ing: Array.isArray(d.ing) ? d.ing : [], st: d.st || '', m: d.m || '', img: d.img || '' }; }
     const all = () => allLedgerData.filter(r => r.type === 'target_recipe').map(parse);
@@ -2068,10 +2079,12 @@ const Rc = (() => {
         const list = all(), q = ($('rc-q').value || '').trim().toLowerCase();
         chips(list);
         const show = list.filter(r => (!cat || r.c === cat) && (!q || (r.n + ' ' + r.ing.map(x => x[0]).join(' ') + ' ' + r.m).toLowerCase().includes(q)));
-        const box = $('rc-list');
-        if (!list.length) { box.innerHTML = '<div class="rc-empty">まだレシピがありません。<br>「＋ 追加」から、ドリンクやフードの作り方を残しましょう。<br><small>材料の原価を入れると、原価率も出ます。</small></div>'; return; }
+        const box = $('rc-list'), miss = missingOld();
+        const imp = miss.length ? `<div class="rc-imp"><div><b>前のレシピ帳の${miss.length}件</b>（プリン、ホットサンドなど）をここに入れられます</div><button onclick="Rc.importOld()">取り込む</button></div>` : '';
+        if (!list.length) { box.innerHTML = imp + '<div class="rc-empty">まだレシピがありません。<br>「＋ 追加」から、ドリンクやフードの作り方を残しましょう。<br><small>材料の原価を入れると、原価率も出ます。</small></div>'; return; }
+        if (false) { box.innerHTML = '<div class="rc-empty">まだレシピがありません。<br>「＋ 追加」から、ドリンクやフードの作り方を残しましょう。<br><small>材料の原価を入れると、原価率も出ます。</small></div>'; return; }
         if (!show.length) { box.innerHTML = '<div class="rc-empty">見つかりません</div>'; return; }
-        box.innerHTML = CATS.map(c => {
+        box.innerHTML = imp + CATS.map(c => {
             const arr = show.filter(r => r.c === c).sort((a, b) => a.n.localeCompare(b.n, 'ja')); if (!arr.length) return '';
             return `<div class="rc-cat">${ICON[c]} ${c}（${arr.length}）</div>` + arr.map(r => {
                 const cost = costOf(r);
@@ -2158,7 +2171,7 @@ const Rc = (() => {
         close(); render(); showToast('レシピを消しました');
     }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-    return { open, render, filter, view, edit, save, remove, close, pick, hint, ingRow };
+    return { open, render, filter, view, edit, save, remove, close, pick, hint, ingRow, importOld };
 })();
 </script>
 <script src="https://sereness25-cyber.github.io/Cafe-Bar-Sereness/app-nav.js?v=2" defer></script>
