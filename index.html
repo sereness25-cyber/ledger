@@ -706,6 +706,7 @@
                 </section>
 
                 <section class="inv-panel" id="ip-shop">
+                    <div class="rc-imp" id="inv-old" style="display:none"><span></span><button onclick="Inv.importOld()">取り込む</button></div>
                     <div class="inv-card shop-sum" id="inv-shop-sum"></div>
                     <div class="inv-card" style="padding-bottom:6px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -1795,7 +1796,7 @@ window.Inv = (function () {
         const fc = $('inv-f-cat'), v2 = fc.value; fc.innerHTML = cats().map(c => `<option>${h(c)}</option>`).join(''); if (v2) fc.value = v2;
         const lf = $('inv-log-filter'), v3 = lf.value; lf.innerHTML = '<option value="">すべての品目</option>' + items.map(i => `<option value="${h(i.id)}">${h(i.name)}</option>`).join(''); lf.value = v3;
     }
-    function renderAll() { fillSelects(); renderStock(); renderShop(); renderLogs(); renderItems(); }
+    function renderAll() { fillSelects(); renderStock(); renderShop(); renderLogs(); renderItems(); oldBanner(); }
     function renderStock() {
         const q = $('inv-q').value.trim().toLowerCase(), cf = $('inv-cat-filter').value, box = $('inv-stock-list');
         const low = items.filter(isLow).length, b = $('inv-shop-badge'); b.hidden = !low; b.textContent = low;
@@ -1829,7 +1830,7 @@ window.Inv = (function () {
             if (seen.has(i.id)) return; seen.add(i.id);
             out.push({ key: i.id, it: i, name: i.name, cat: i.category || 'その他', unit: i.unit || '', defQty: suggest(i), sub: `今 ${fmt(i.qty)}${i.unit || ''}${hasRe(i) ? `／発注点 ${fmt(i.reorder)}` : ''}${i.memo ? '　' + i.memo : ''}`, past: lastUnit(i.id) });
         });
-        shop.extra.forEach(x => out.push({ key: x.key, ex: x, name: x.name, cat: 'その他（在庫外）', unit: '', defQty: 1, sub: '', past: null }));
+        shop.extra.forEach(x => out.push({ key: x.key, ex: x, name: x.name, cat: x.cat || 'その他（在庫外）', unit: '', defQty: 1, sub: '', past: null }));
         out.forEach(e => {
             const st = shop.st[e.key] || {};
             e.on = !!st.on; e.qty = toNum(st.qty ?? e.defQty);
@@ -1872,6 +1873,28 @@ window.Inv = (function () {
         if (shop.extra.some(x => x.key === key)) shop.extra = shop.extra.filter(x => x.key !== key);
         else { shop.add = shop.add.filter(x => x !== key); if (items.some(i => i.id === key && isLow(i)) && !shop.hide.includes(key)) shop.hide.push(key); }
         delete shop.st[key]; saveShop(); renderShop();
+    }
+    // 前に使っていた「買い物リスト」（2026/12/7時点）。在庫15件・買うもの13件を、ボタンひとつで取り込む
+    const OLD_STOCK = [['厚切り食パン','食材・おつまみ','個',1,1],['切り餅','食材・おつまみ','個',1,1],['たまご(6個)','食材・おつまみ','個',1,1],['割り箸','消耗品','個',1,1],['ペーパータオル','消耗品','個',1,1],['たまごフィリング','食材・おつまみ','個',1,1],['牛乳','酒類・飲料','本',1,1],['めんつゆ','食材・おつまみ','個',1,1],['焼肉のたれ','食材・おつまみ','個',1,1],['片栗粉　300g','食材・おつまみ','個',1,1],['コーラ','酒類・飲料','個',2,1],['雪見だいふく','食材・おつまみ','個',1,1],['ピザトースト　5個入り','食材・おつまみ','個',1,1],['カルボナーラ','食材・おつまみ','個',2,1],['ナポリタン','食材・おつまみ','個',1,1]];
+    const OLD_SHOP = [['ホットク(4個)','食材・おつまみ',1,400],['バット','備品',2,0],['10円ぱん','食材・おつまみ',3,0],['レモンサワーの素','酒類・飲料',1,1317],['バナナ','食材・おつまみ',1,160],['ベーコン','食材・おつまみ',1,200],['ハム','食材・おつまみ',1,200],['冷凍たまねぎ','食材・おつまみ',1,156],['冷凍ポテト','食材・おつまみ',1,383],['冷凍エリンギ','食材・おつまみ',1,315],['冷凍しめじ','食材・おつまみ',1,383],['鬼殺し','酒類・飲料',1,547],['コンソメ　300g','食材・おつまみ',1,316]];
+    const oldLeft = () => ({ stock: OLD_STOCK.filter(x => !items.some(i => i.name === x[0])), shop: shop.oldDone ? [] : OLD_SHOP.filter(x => !shop.extra.some(e => e.name === x[0])) });
+    function oldBanner() {
+        const el = $('inv-old'); if (!el) return; const l = oldLeft();
+        el.style.display = (!l.stock.length && !l.shop.length) ? 'none' : 'flex';
+        el.querySelector('span').innerHTML = `<b>前の買い物リスト</b>（${[l.stock.length ? `在庫 ${l.stock.length}件` : '', l.shop.length ? `買うもの ${l.shop.length}件` : ''].filter(Boolean).join('・')}）をここに入れられます`;
+    }
+    async function importOld() {
+        const l = oldLeft(), btn = $('inv-old').querySelector('button'); btn.disabled = true; btn.textContent = '取り込み中…';
+        let n = 0;
+        try {
+            for (const [name, category, unit, qty, min] of l.stock) {   // 「最低在庫数を下回ったら買う」→ 発注点は 最低在庫数−1
+                const j = await api({ type: 'inv_save_item', item: { id: '', category, name, unit, qty, reorder: Math.max(0, min - 1), memo: '' } }); items = j.items; n++;
+            }
+            l.shop.forEach(([name, cat, qty, amt], k) => { const key = 'x' + (Date.now() + k); shop.extra.push({ key, name, cat }); shop.st[key] = { qty: String(qty) }; if (amt) shop.st[key].unit = String(Math.round(amt / qty)); });
+            shop.oldDone = true; saveShop(); renderAll();
+            showToast(`取り込みました（在庫 ${n}件・買うもの ${l.shop.length}件）`); reload();
+        } catch (e) { alert('途中で止まりました（在庫 ' + n + '件まで入りました）。もう一度押すと、残りを入れます。\n' + e.message); }
+        btn.disabled = false; btn.textContent = '取り込む'; oldBanner();
     }
     function addExtra() {
         const el = $('inv-shop-new'), name = el.value.trim(); if (!name) return;
@@ -2040,7 +2063,7 @@ window.Inv = (function () {
     document.addEventListener('visibilitychange', () => { if (!document.hidden && PASS && opened && !Object.keys(pending).length && document.getElementById('section-inventory').style.display !== 'none') reload(); });
 
     function priceList() { return items.map(i => ({ name: i.name, unit: i.unit, price: lastUnit(i.id) })); }
-    return { priceList, open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
+    return { importOld, priceList, open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
 })();
 
 /* ===== レシピ帳 =====
