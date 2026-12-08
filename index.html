@@ -799,19 +799,27 @@
         const ov = document.getElementById('loading-overlay');
         ov.innerHTML = 'データを同期中...<span class="sub">(少々お待ちください)</span>';
         ov.style.display = 'flex';
-        fetch(GAS_URL + '?pass=' + encodeURIComponent(ledgerPass())).then(res => res.json()).then(data => {
+        const ctl = window.AbortController ? new AbortController() : null;
+        const timer = setTimeout(() => { if (ctl) ctl.abort(); }, 20000);
+        fetch(GAS_URL + '?pass=' + encodeURIComponent(ledgerPass()), ctl ? { signal: ctl.signal } : {}).then(res => res.json()).then(data => {
+            clearTimeout(timer);
             if (data && data.status === 'error' && /合言葉/.test(data.message || '')) return showLedgerLogin(ledgerPass() ? '合言葉が違います' : '');
             allLedgerData = applyPending((data.ledger || []).map(r => {
                 if (r.date && String(r.date).includes('T')) r.date = ymd(new Date(r.date));
                 r.amount = Number(r.amount) || 0;
+                if (typeof r.items === 'string') { try { r.items = JSON.parse(r.items); } catch (e) { r.items = []; } }
+                if (!Array.isArray(r.items)) r.items = [];
+                r.items = r.items.filter(i => i && typeof i === 'object');
+                if (r.note != null && typeof r.note !== 'string') r.note = String(r.note);
                 return r;
             }));
-            applyFixedCosts();
-            renderAll();
             ov.style.display = 'none';
+            try { applyFixedCosts(); renderAll(); } catch (e) { console.error(e); showToast('表示の一部でエラーがありました'); }
             if (loadQueue().length) flushQueue();
         }).catch(err => {
-            ov.innerHTML = '⚠️ データを読み込めませんでした<span class="sub">電波の状態を確認して、もう一度お試しください。<br>入力した記録は、この端末に控えてから送ります。</span><button onclick="loadLedgerData()">もう一度読み込む</button><button style="background:#999" onclick="document.getElementById(\'loading-overlay\').style.display=\'none\'; allLedgerData = applyPending([]); renderAll();">このまま入力する</button>';
+            clearTimeout(timer);
+            const why = err && err.name === 'AbortError' ? '時間がかかりすぎたので止めました' : String(err && err.message || err || '').slice(0, 80);
+            ov.innerHTML = '⚠️ データを読み込めませんでした<span class="sub">電波の状態を確認して、もう一度お試しください。<br>入力した記録は、この端末に控えてから送ります。<br><small style="color:#aaa">' + esc(why) + '</small></span><button onclick="loadLedgerData()">もう一度読み込む</button><button style="background:#999" onclick="document.getElementById(\'loading-overlay\').style.display=\'none\'; allLedgerData = applyPending([]); renderAll();">このまま入力する</button>';
         });
     }
 
@@ -895,7 +903,8 @@
         if (!its.length) return '';
         return its.map(i => /^割引:/.test(i.name) ? `<span class="dc">${esc(i.name.slice(3))} −${yen(i.price)}</span>` : `${esc(i.name.slice(3))}×${i.qty}`).join('・');
     }
-    function billsHtml(recs) {
+    function safe(fn) { return function () { try { return fn.apply(this, arguments); } catch (e) { console.error(e); return ''; } }; }
+    const billsHtml = safe(function (recs) {
         const bs = recs.filter(isBill).sort((a, b) => String(a.note).localeCompare(String(b.note)));
         if (!bs.length) return '';
         const tot = bs.reduce((s, r) => s + r.amount, 0);
@@ -903,8 +912,8 @@
             const p = pplOf(r), nm = String(r.note).replace(/^🧾伝票\s*/, '');
             return `<div class="bill"><div class="bh"><span>${esc(nm)}</span><span>${yen(r.amount)}</span></div><div class="bo">${p.m + p.f}名（男性${p.m}・女性${p.f}）${billOrdersHtml(r) ? '・' + billOrdersHtml(r) : ''}</div></div>`;
         }).join('') + '</details>';
-    }
-    function billRankHtml(recs) {
+    });
+    const billRankHtml = safe(function (recs) {
         const bs = recs.filter(isBill); if (!bs.length) return '';
         const cnt = {};
         bs.forEach(r => (r.items || []).forEach(i => { if (!/^注文:/.test(i.name) || /Plan|飲み放題|ワンドリンク/.test(i.name)) return; const k = i.name.slice(3); cnt[k] = cnt[k] || { q: 0, y: 0 }; cnt[k].q += Number(i.qty) || 0; cnt[k].y += (Number(i.price) || 0) * (Number(i.qty) || 0); }));
@@ -912,7 +921,7 @@
         const tot = bs.reduce((s, r) => s + r.amount, 0);
         return `<div class="bill-rank"><p class="bd-row" style="margin-top:6px">🧾 伝票の売上 <b>${bs.length}組・${yen(tot)}</b></p>` +
             (top.length ? '<div style="color:#888;border:0">よく出た注文</div>' + top.map(([k, v], n) => `<div><span>${n + 1}. ${esc(k)}</span><span>${v.q}個・${yen(v.y)}</span></div>`).join('') : '') + '</div>';
-    }
+    });
 
     /* ===== 今日の入力状況 ===== */
     function renderTodayStatus() {
