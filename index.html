@@ -42,6 +42,14 @@
         .today-status { padding: 10px 12px; border-radius: 6px; font-size: 0.9em; background: #f6f6f6; color: #666; border: 1px solid #eee; }
         .today-status b { color: #333; }
         .today-status.done { background: #eef4fb; border-color: #c9d8ea; color: #44617f; }
+        .bills { margin-top: 8px; }
+        .bills summary { cursor: pointer; font-weight: bold; color: #44617f; }
+        .bill { background: #fff; border: 1px solid #dfe7f1; border-radius: 6px; padding: 7px 9px; margin-top: 6px; font-size: .92em; color: #444; }
+        .bill .bh { display: flex; justify-content: space-between; gap: 8px; font-weight: bold; }
+        .bill .bo { font-size: .88em; color: #777; margin-top: 2px; }
+        .dc { color: #c0392b; }
+        .bill-rank { margin-top: 8px; font-size: .9em; }
+        .bill-rank div { display: flex; justify-content: space-between; border-top: 1px dashed #e3e3e3; padding: 3px 0; }
 
         /* 男性・女性の人数入力 */
         .people { background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 6px 12px; margin-top: 6px; }
@@ -878,6 +886,34 @@
         calcTotal(type);
     }
 
+    /* ===== 伝票（bill.html）から入った売上 =====
+       明細の「注文:〇〇」がプラン・注文、「割引:〇〇」が割引。人数は「男性」「女性」の明細 */
+    const isMetaItem = (n) => /^(注文|割引):/.test(String(n || ''));
+    const isBill = (r) => /^🧾/.test(r.note || '');
+    function billOrdersHtml(r) {
+        const its = (r.items || []).filter(i => isMetaItem(i.name));
+        if (!its.length) return '';
+        return its.map(i => /^割引:/.test(i.name) ? `<span class="dc">${esc(i.name.slice(3))} −${yen(i.price)}</span>` : `${esc(i.name.slice(3))}×${i.qty}`).join('・');
+    }
+    function billsHtml(recs) {
+        const bs = recs.filter(isBill).sort((a, b) => String(a.note).localeCompare(String(b.note)));
+        if (!bs.length) return '';
+        const tot = bs.reduce((s, r) => s + r.amount, 0);
+        return `<details class="bills"><summary>🧾 うち伝票 ${bs.length}組・${yen(tot)}</summary>` + bs.map(r => {
+            const p = pplOf(r), nm = String(r.note).replace(/^🧾伝票\s*/, '');
+            return `<div class="bill"><div class="bh"><span>${esc(nm)}</span><span>${yen(r.amount)}</span></div><div class="bo">${p.m + p.f}名（男性${p.m}・女性${p.f}）${billOrdersHtml(r) ? '・' + billOrdersHtml(r) : ''}</div></div>`;
+        }).join('') + '</details>';
+    }
+    function billRankHtml(recs) {
+        const bs = recs.filter(isBill); if (!bs.length) return '';
+        const cnt = {};
+        bs.forEach(r => (r.items || []).forEach(i => { if (!/^注文:/.test(i.name) || /Plan|飲み放題|ワンドリンク/.test(i.name)) return; const k = i.name.slice(3); cnt[k] = cnt[k] || { q: 0, y: 0 }; cnt[k].q += Number(i.qty) || 0; cnt[k].y += (Number(i.price) || 0) * (Number(i.qty) || 0); }));
+        const top = Object.entries(cnt).sort((a, b) => b[1].q - a[1].q).slice(0, 5);
+        const tot = bs.reduce((s, r) => s + r.amount, 0);
+        return `<div class="bill-rank"><p class="bd-row" style="margin-top:6px">🧾 伝票の売上 <b>${bs.length}組・${yen(tot)}</b></p>` +
+            (top.length ? '<div style="color:#888;border:0">よく出た注文</div>' + top.map(([k, v], n) => `<div><span>${n + 1}. ${esc(k)}</span><span>${v.q}個・${yen(v.y)}</span></div>`).join('') : '') + '</div>';
+    }
+
     /* ===== 今日の入力状況 ===== */
     function renderTodayStatus() {
         const d = document.getElementById('sales-date').value || todayStr;
@@ -887,7 +923,7 @@
         if (recs.length) {
             const total = recs.reduce((s, r) => s + r.amount, 0);
             el.className = 'today-status done';
-            el.innerHTML = `✅ ${label}の売上：<b>${yen(total)}</b>（${recs.length}件 記録済み）`;
+            el.innerHTML = `✅ ${label}の売上：<b>${yen(total)}</b>（${recs.length}件 記録済み）` + billsHtml(recs);
         } else {
             el.className = 'today-status';
             el.innerHTML = `📝 ${label}の売上はまだ記録されていません`;
@@ -909,6 +945,7 @@
             if (male) items.push({ name: '男性', price: 0, qty: male });
             if (female) items.push({ name: '女性', price: 0, qty: female });
             srcVals.forEach((v, k) => { if (v) items.push({ name: '新規:' + SOURCES[k], price: 0, qty: v }); });
+            if (editId) { const old = allLedgerData.find(r => r.id === parseInt(editId)); if (old) (old.items || []).filter(i => isMetaItem(i.name)).forEach(i => items.push(i)); }
         } else document.querySelectorAll(`#${type}-items .item-row`).forEach(r => {
             const n = r.querySelector('.i-name').value.trim();
             const p = parseInt(r.querySelector('.i-price').value) || 0;
@@ -1289,8 +1326,8 @@
         }
 
         let vm = 0, vf = 0;
-        salesAll.forEach(r => (r.items || []).forEach(i => { if (/男/.test(i.name)) vm += Number(i.qty) || 0; else if (/女/.test(i.name)) vf += Number(i.qty) || 0; }));
-        document.getElementById('breakdown-sales').innerHTML = breakdownHtml(salesAll, '#5b7da6') + (vm || vf ? `<p class="bd-row" style="margin-top:6px">👥 来店人数 <b>${vm + vf}名</b>（男性 ${vm}名・女性 ${vf}名）</p>` : '');
+        salesAll.forEach(r => (r.items || []).forEach(i => { if (isMetaItem(i.name)) return; if (/男/.test(i.name)) vm += Number(i.qty) || 0; else if (/女/.test(i.name)) vf += Number(i.qty) || 0; }));
+        document.getElementById('breakdown-sales').innerHTML = breakdownHtml(salesAll, '#5b7da6') + (vm || vf ? `<p class="bd-row" style="margin-top:6px">👥 来店人数 <b>${vm + vf}名</b>（男性 ${vm}名・女性 ${vf}名）</p>` : '') + billRankHtml(salesAll);
         document.getElementById('breakdown-purchase').innerHTML = breakdownHtml(purchaseAll, '#d9534f');
 
         // 履歴（検索・並び替えはここだけに効く）
@@ -1309,8 +1346,9 @@
 
     // 記録1件（1行目：日付・区分・金額・編集／削除、2行目：人数や明細・メモ）
     function recCard(r) {
-        const items = (r.items || []).filter(i => i && (i.name || i.price));
-        const itemsText = items.map(i => (r.type === 'sales' && (i.name === '男性' || i.name === '女性')) ? `${i.name}${i.qty}名`
+        const items = (r.items || []).filter(i => i && (i.name || i.price) && !isMetaItem(i.name));
+        const billText = billOrdersHtml(r);
+        const itemsText = (billText ? billText + '　' : '') + items.map(i => (r.type === 'sales' && (i.name === '男性' || i.name === '女性')) ? `${i.name}${i.qty}名`
             : (r.type === 'sales' && /^新規:/.test(i.name)) ? `🆕${esc(i.name.slice(3))}${i.qty}名`
             : `${esc(i.name)} ${yen(i.price)}×${i.qty}`).join('・');
         const extra = [r.shipping ? `送料等 +${yen(r.shipping)}` : '', r.discount ? `割引 -${yen(r.discount)}` : ''].filter(Boolean).join('・');
@@ -1378,7 +1416,7 @@
         if (r.type === 'sales') {
             // 「男性」「女性」を含む明細は人数に（以前の形式の記録も編集できるように）
             let male = 0, female = 0;
-            (r.items || []).forEach(i => { const q = Number(i.qty) || 0; if (/男/.test(i.name)) male += q; else if (/女/.test(i.name)) female += q; });
+            (r.items || []).forEach(i => { if (isMetaItem(i.name)) return; const q = Number(i.qty) || 0; if (/男/.test(i.name)) male += q; else if (/女/.test(i.name)) female += q; });
             document.getElementById('sales-male').value = male; document.getElementById('sales-female').value = female;
             setSources(srcOf(r));
             document.getElementById('sales-amount').value = r.amount || '';
@@ -1429,7 +1467,7 @@
 
     /* ===== 分析タブ ===== */
     const WD = ['日', '月', '火', '水', '木', '金', '土'];
-    function pplOf(r) { let m = 0, f = 0; (r.items || []).forEach(i => { if (/^新規:/.test(i.name)) return; const q = Number(i.qty) || 0; if (/男/.test(i.name)) m += q; else if (/女/.test(i.name)) f += q; }); return { m, f }; }
+    function pplOf(r) { let m = 0, f = 0; (r.items || []).forEach(i => { if (/^新規:/.test(i.name) || isMetaItem(i.name)) return; const q = Number(i.qty) || 0; if (/男/.test(i.name)) m += q; else if (/女/.test(i.name)) f += q; }); return { m, f }; }
     const salesRecs = () => allLedgerData.filter(r => r.type === 'sales');
     function statsOf(recs) {
         const st = { sales: 0, m: 0, f: 0, days: new Set(), src: {} };
