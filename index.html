@@ -277,6 +277,7 @@
 
         /* ===== 在庫タブ（#section-inventory の中だけに効く） ===== */
         .tab-btn.active-inventory { background: #2f7d6d; color: white; border-color: #2f7d6d; }
+        .to-admin { flex:0 0 auto; font-size:0.72em; color:#A68B5B; text-decoration:none; padding:4px 8px; border:1px solid #e3d5bf; border-radius:999px; }
         .tab-btn.to-stock { text-decoration: none; color: #2f7d6d !important; border-color: #2f7d6d !important; font-weight: bold !important; background: #eef7f4 !important; }
         .tab-btn.active-recipe { background: #8a5a3c; color: white; border-color: #8a5a3c; }
         /* ===== レシピ帳 ===== */
@@ -497,6 +498,7 @@
     <div id="loading-overlay">データを同期中...<span class="sub">(少々お待ちください)</span></div>
 
     <div class="app-head">
+        <a class="to-admin" href="https://sereness25-cyber.github.io/Cafe-Bar-Sereness/admin.html">← 管理</a>
         <h1>セレネス 帳簿・収益管理</h1>
         <span id="sync-status" onclick="flushQueue(true)">✓ 保存済み</span>
     </div>
@@ -506,8 +508,8 @@
         <button class="tab-btn" id="tab-purchase" onclick="switchTab('purchase')">仕入入力</button>
         <button class="tab-btn" id="tab-report" onclick="switchTab('report')">レポート</button>
         <button class="tab-btn" id="tab-analysis" onclick="switchTab('analysis')">分析</button>
-        <button class="tab-btn" id="tab-calendar" onclick="switchTab('calendar')">目標カレンダー</button>
-        <a class="tab-btn to-stock" href="stock.html">在庫・レシピ ›</a>
+        <button class="tab-btn" id="tab-calendar" onclick="switchTab('calendar')">カレンダー</button>
+        <a class="tab-btn to-stock" href="stock.html">在庫 ›</a>
     </div>
 
     <div class="layout">

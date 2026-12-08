@@ -514,12 +514,20 @@
             .cal-target-amt, .cal-actual-amt, .cal-pct { font-size: 0.55em; letter-spacing: -0.5px;}
         }
         .stock-tabs { grid-template-columns: 1fr 1fr auto !important; display: grid !important; }
+        .inv-formbox > summary { list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
+        .inv-formbox > summary::-webkit-details-marker, .inv-help > summary::-webkit-details-marker { display:none; }
+        .inv-formbox > summary::after { content:"▼"; font-size:.75em; color:#A68B5B; }
+        .inv-formbox[open] > summary::after { content:"▲"; }
+        .inv-formbox[open] > summary { margin-bottom:6px; }
+        .inv-help { margin-top:10px; } .inv-help > summary { cursor:pointer; color:#A68B5B; list-style:none; }
+        .to-admin { flex:0 0 auto; font-size:0.72em; color:#A68B5B; text-decoration:none; padding:4px 8px; border:1px solid #e3d5bf; border-radius:999px; }
         .to-ledger { display: flex; align-items: center; justify-content: center; padding: 0 14px; border-radius: 4px; border: 1px solid #5b7da6; color: #5b7da6; font-weight: bold; font-size: 0.85em; text-decoration: none; white-space: nowrap; background: #fff; }
     </style>
 </head>
 <body>
     <div class="app-head">
-        <h1>セレネス 在庫・買い物・レシピ</h1>
+        <a class="to-admin" href="https://sereness25-cyber.github.io/Cafe-Bar-Sereness/admin.html">← 管理</a>
+        <h1>セレネス 在庫・レシピ</h1>
         <span id="sync-status" onclick="flushQueue(true)">✓ 保存済み</span>
     </div>
 
@@ -553,7 +561,7 @@
                         <select id="inv-cat-filter" onchange="Inv.renderStock()"></select>
                     </div>
                     <div id="inv-stock-list"></div>
-                    <p class="inv-hint" style="margin-top:10px;">＋／−で1つずつ増減。数字を押すと「入庫」「使用」「数え直し」を数とメモつきで入力できます。</p>
+                    <p class="inv-hint" style="margin-top:10px;">＋／−で1つずつ。数字を押すと入庫・使用・数え直し。</p>
                 </section>
 
                 <section class="inv-panel" id="ip-shop">
@@ -563,7 +571,7 @@
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
                             <b>🛒 買うものリスト</b><button class="inv-btn sub" onclick="Inv.copyShop()">LINE用にコピー</button>
                         </div>
-                        <p class="inv-hint" style="margin:6px 0 0;">買ったら ○ を押して ✓ に。数と単価を入れると金額が出ます。最後に「買い物おわり」で、在庫と仕入にまとめて記録します。</p>
+                        <p class="inv-hint" style="margin:6px 0 0;">買ったら ○ → ✓。最後に「買い物おわり」で在庫と仕入に記録。</p>
                         <div class="shop-filter" id="inv-shop-filter"></div>
                         <div id="inv-shop-list"></div>
                         <div class="shop-bulk" id="inv-shop-bulk"><button onclick="Inv.clearShop('done')">✓したものを削除</button><button class="red" onclick="Inv.clearShop('all')">リストを全部削除</button></div>
@@ -572,7 +580,7 @@
                         <div id="inv-shop-soon"></div>
                         <label class="shop-led"><input type="checkbox" id="inv-shop-ledger" checked> 金額を入れたものは、仕入にも記録する</label>
                         <button class="inv-btn full" id="inv-shop-done" onclick="Inv.finishShop()">買い物おわり（✓したものを在庫に入れる）</button>
-                        <p class="inv-hint" style="margin-top:10px;">発注点より少なくなった品目は、自動でリストに入ります。単価は、前に買ったときの値段が最初から入ります（変えられます）。リストと ✓ は、このスマホに覚えておきます。</p>
+                        <details class="inv-hint inv-help"><summary>使い方のメモ</summary>発注点より少なくなった品目は、自動でリストに入ります。単価は、前に買ったときの値段が最初から入ります（変えられます）。リストと ✓ は、このスマホに覚えておきます。</details>
                     </div>
                 </section>
 
@@ -582,8 +590,8 @@
                 </section>
 
                 <section class="inv-panel" id="ip-items">
-                    <div class="inv-card">
-                        <b id="inv-form-title">品目を追加</b>
+                    <details class="inv-card inv-formbox" id="inv-formbox">
+                        <summary><b id="inv-form-title">＋ 品目を追加</b></summary>
                         <input type="hidden" id="inv-f-id">
                         <div class="inv-grid2">
                             <div><label>区分</label><select id="inv-f-cat"></select></div>
@@ -603,7 +611,7 @@
                         <label>メモ <span class="inv-hint">（任意・買う店など）</span></label><input id="inv-f-memo" placeholder="例：業務スーパー">
                         <button class="inv-btn full" onclick="Inv.saveItem()" id="inv-f-save">追加する</button>
                         <button class="inv-btn gray full" onclick="Inv.resetForm()" id="inv-f-cancel" hidden>やめる</button>
-                    </div>
+                    </details>
                     <div id="inv-item-list"></div>
                 </section>
             </div>
@@ -1093,14 +1101,15 @@ window.Inv = (function () {
     function resetForm() {
         ['inv-f-id', 'inv-f-name', 'inv-f-unit', 'inv-f-qty', 'inv-f-reorder', 'inv-f-memo', 'inv-f-amount', 'inv-f-price'].forEach(id => $(id).value = ''); $('inv-f-price').placeholder = '例：1800';
         $('inv-f-ledger').checked = true; $('inv-f-buy').style.display = '';
-        $('inv-form-title').textContent = '品目を追加'; $('inv-f-save').textContent = '追加する'; $('inv-f-cancel').hidden = true;
+        $('inv-form-title').textContent = '＋ 品目を追加'; $('inv-f-save').textContent = '追加する'; $('inv-f-cancel').hidden = true;
         $('inv-f-qty-wrap').style.visibility = 'visible';
+        $('inv-formbox').open = false;
     }
     function editItem(id) {
         const it = items.find(x => x.id === id); if (!it) return;
         $('inv-f-id').value = it.id; $('inv-f-cat').value = it.category || 'その他'; $('inv-f-name').value = it.name; $('inv-f-unit').value = it.unit || '';
         $('inv-f-reorder').value = hasRe(it) ? it.reorder : ''; $('inv-f-memo').value = memoText(it); $('inv-f-price').value = priceOf(it) ?? ''; $('inv-f-price').placeholder = lastUnit(it.id) != null ? `前回 ${lastUnit(it.id)}` : '例：1800';
-        $('inv-form-title').textContent = `「${it.name}」を編集`; $('inv-f-save').textContent = '上書き保存'; $('inv-f-cancel').hidden = false;
+        $('inv-formbox').open = true; $('inv-form-title').textContent = `「${it.name}」を編集`; $('inv-f-save').textContent = '上書き保存'; $('inv-f-cancel').hidden = false;
         $('inv-f-qty-wrap').style.visibility = 'hidden';   // 数は「在庫」タブで変える（履歴に残すため）
         $('inv-f-buy').style.display = 'none';            // 仕入れ金額は、追加するときと「入庫」のときだけ
         $('ip-items').scrollIntoView({ behavior: 'smooth', block: 'start' });
