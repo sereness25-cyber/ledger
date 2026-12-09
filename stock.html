@@ -482,6 +482,27 @@
         .dt-cand { margin-top: 8px; font-size: 0.85em; color: #555; } .dt-cand b { display: block; margin-bottom: 6px; }
         .dt-cand button { display: block; width: 100%; text-align: left; margin-top: 6px; border: 1px solid #2f7d6d; background: #f1faf6; color: #24584c; border-radius: 8px; padding: 9px 10px; font-size: 1em; cursor: pointer; }
         .dt-cand button small { color: #6b7d74; margin-left: 6px; }
+        /* 在庫リストをコンパクトに：区分ごとに1枚のカード、1品1行 */
+        #inv-stock-list .inv-grp { background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+        #inv-stock-list .inv-grp > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; font-weight: bold; color: #5a3a20; font-size: 0.92em; cursor: pointer; list-style: none; background: #faf7f2; }
+        #inv-stock-list .inv-grp > summary::-webkit-details-marker { display: none; }
+        #inv-stock-list .inv-grp > summary::after { content: '＋'; color: #A68B5B; } #inv-stock-list .inv-grp[open] > summary::after { content: '－'; }
+        #inv-stock-list .inv-grp > summary span { flex: 1; }
+        #inv-stock-list .inv-grp > summary small { color: #999; font-weight: normal; display: flex; gap: 6px; align-items: center; }
+        #inv-stock-list .inv-grp > summary i { font-style: normal; border-radius: 6px; padding: 1px 6px; font-size: 0.9em; font-weight: bold; }
+        #inv-stock-list .inv-grp > summary i.l { background: #fde3df; color: #c0392b; } #inv-stock-list .inv-grp > summary i.s { background: #fff1d1; color: #a06a00; }
+        #section-inventory #inv-stock-list .inv-row { border: none; border-top: 1px solid #f0ebe4; border-radius: 0; margin: 0; padding: 4px 6px 4px 12px; gap: 5px; background: #fff; }
+        #section-inventory #inv-stock-list .inv-name small { font-weight: normal; color: #999; font-size: 0.75em; margin-left: 6px; }
+        #section-inventory #inv-stock-list .inv-row.low { background: #fff6f5; box-shadow: inset 3px 0 0 #e0796d; }
+        #section-inventory #inv-stock-list .inv-row.soon { box-shadow: inset 3px 0 0 #e8b64c; }
+        #section-inventory #inv-stock-list .inv-main { cursor: pointer; }
+        #section-inventory #inv-stock-list .inv-name { font-size: 0.93em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; }
+        #section-inventory #inv-stock-list .inv-sub { margin-top: 0; font-size: 0.7em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #section-inventory #inv-stock-list .inv-step { width: 34px; height: 34px; font-size: 1.1em; }
+        #section-inventory #inv-stock-list .inv-qty { min-width: 56px; padding: 4px 2px; } #section-inventory #inv-stock-list .inv-qty b { font-size: 1.1em; }
+        #section-inventory #ip-stock .inv-tools { position: sticky; top: 0; z-index: 5; background: var(--bg, #fdfaf6); padding: 6px 0; margin-top: 6px; flex-wrap: nowrap; }
+        #section-inventory #ip-stock .inv-tools input, #section-inventory #ip-stock .inv-tools select { min-width: 0; padding: 8px; font-size: 16px; }
+        #section-inventory #ip-stock .inv-tools select { flex: 0 0 42%; }
         .bulk-row { display: flex; align-items: center; gap: 8px; padding: 7px 2px; border-bottom: 1px solid #eee; }
         .bulk-row span { flex: 1; min-width: 0; font-size: 0.92em; } .bulk-row span small { display: block; color: #999; font-size: 0.78em; }
         .bulk-row input { width: 96px; margin: 0; text-align: right; font-size: 16px; padding: 7px 8px; } .bulk-row input.chg { border-color: #2f7d6d; background: #f1faf6; }
@@ -860,25 +881,36 @@ window.Inv = (function () {
         return Object.keys(g).sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(k => [k, g[k]]);
     }
     function fillSelects() {
-        const cf = $('inv-cat-filter'), v1 = cf.value; cf.innerHTML = '<option value="">すべての区分</option>' + cats().map(c => `<option>${h(c)}</option>`).join(''); cf.value = v1;
+        const cf = $('inv-cat-filter'), v1 = cf.value; cf.innerHTML = '<option value="">すべての区分</option><option value="__low">⚠ 発注・そろそろ だけ</option>' + cats().map(c => `<option>${h(c)}</option>`).join(''); cf.value = v1;
         const fc = $('inv-f-cat'), v2 = fc.value; fc.innerHTML = cats().map(c => `<option>${h(c)}</option>`).join(''); if (v2) fc.value = v2;
         const lf = $('inv-log-filter'), v3 = lf.value; lf.innerHTML = '<option value="">すべての品目</option>' + items.map(i => `<option value="${h(i.id)}">${h(i.name)}</option>`).join(''); lf.value = v3;
     }
     function renderAll() { fillSelects(); renderStock(); renderShop(); renderLogs(); renderItems(); oldBanner(); cacheSave(); }
+    let catClosed = []; try { catClosed = JSON.parse(localStorage.getItem('inv_cat_closed') || '[]'); } catch (e) {}
+    function catToggle(el, c, forced) {
+        if (forced) return;
+        catClosed = catClosed.filter(x => x !== c); if (!el.open) catClosed.push(c);
+        try { localStorage.setItem('inv_cat_closed', JSON.stringify(catClosed)); } catch (e) {}
+    }
     function renderStock() {
         const q = $('inv-q').value.trim().toLowerCase(), cf = $('inv-cat-filter').value, box = $('inv-stock-list');
         const low = items.filter(isLow).length, b = $('inv-shop-badge'); b.hidden = !low; b.textContent = low;
         if (!items.length) { box.innerHTML = '<div class="inv-card inv-empty">まだ品目がありません。<br>「品目」タブから追加してください。</div>'; return; }
-        const list = items.filter(i => (!q || String(i.name).toLowerCase().includes(q)) && (!cf || i.category === cf));
+        const list = items.filter(i => (!q || nameKey(i.name).includes(nameKey(q))) && (!cf || (cf === '__low' ? (isLow(i) || isSoon(i)) : i.category === cf)));
         if (!list.length) { box.innerHTML = '<div class="inv-empty">見つかりません</div>'; return; }
-        box.innerHTML = grouped(list).map(([c, arr]) => `<div class="inv-cat">${h(c)}<small>${arr.length}品目</small></div>` + arr.map(i => `
-            <div class="inv-row ${isLow(i) ? 'low' : ''}">
-                <div class="inv-main" onclick="Inv.detail('${h(i.id)}')" style="cursor:pointer"><div class="inv-name">${h(i.name)}${isLow(i) ? '<span class="inv-low">発注</span>' : ''} <span class="inv-more">詳細 ›</span></div>
-                    <div class="inv-sub">${hasRe(i) ? `発注点 ${fmt(i.reorder)}${h(i.unit)}` : ''}${memoText(i) ? '　' + h(memoText(i)) : ''}</div></div>
+        // 区分ごとにたためる（さがしているとき・しぼっているときは全部ひらく）。ひらき方はこのスマホに覚える
+        const forceOpen = !!q || !!cf;
+        box.innerHTML = grouped(list).map(([c, arr]) => {
+            const nLow = arr.filter(isLow).length, nSoon = arr.filter(isSoon).length;
+            const open = forceOpen || !catClosed.includes(c);
+            return `<details class="inv-grp"${open ? ' open' : ''} ontoggle="Inv.catToggle(this, '${h(c)}', ${forceOpen})"><summary><span>${h(c)}</span><small>${arr.length}品目${nLow ? `<i class="l">発注 ${nLow}</i>` : ''}${nSoon ? `<i class="s">そろそろ ${nSoon}</i>` : ''}</small></summary>` + arr.map(i => `
+            <div class="inv-row ${isLow(i) ? 'low' : isSoon(i) ? 'soon' : ''}">
+                <div class="inv-main" onclick="Inv.detail('${h(i.id)}')"><div class="inv-name">${h(i.name)}${hasRe(i) || memoText(i) ? `<small>${hasRe(i) ? `発注点${fmt(i.reorder)}` : ''}${memoText(i) ? ' ' + h(memoText(i)) : ''}</small>` : ''}</div></div>
                 <button class="inv-step" onclick="Inv.step('${h(i.id)}',-1)" aria-label="${h(i.name)}を1減らす">−</button>
                 <div class="inv-qty" onclick="Inv.openSheet('${h(i.id)}')"><b>${fmt(i.qty)}</b><small>${h(i.unit)}</small></div>
                 <button class="inv-step" onclick="Inv.step('${h(i.id)}',1)" aria-label="${h(i.name)}を1増やす">＋</button>
-            </div>`).join('')).join('');
+            </div>`).join('') + '</details>';
+        }).join('');
     }
     /* 買い物リスト：発注点を下回ったもの・そろそろのもの・手で追加したもの。✓ と数・金額はこのスマホに覚える */
     const SHOP_KEY = 'ledger_shop';
@@ -1377,7 +1409,7 @@ window.Inv = (function () {
 
     function priceList() { return items.map(i => ({ name: i.name, unit: i.unit, price: priceOf(i) ?? lastUnit(i.id) })); }
     function ledgerReady() { try { renderFromLed(); } catch (e) {} if (items.length && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#ip-shop'))) renderShop(); }
-    return { importLedger, renderBulk, bulkSet, saveBulk, addAlias, ledgerReady, detail, closeDetail, clearShop, importOld, priceList, open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, shopQty, shopSuggest, pickSuggest, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
+    return { catToggle, importLedger, renderBulk, bulkSet, saveBulk, addAlias, ledgerReady, detail, closeDetail, clearShop, importOld, priceList, open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, shopQty, shopSuggest, pickSuggest, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
 })();
 
 /* ===== レシピ帳 =====
