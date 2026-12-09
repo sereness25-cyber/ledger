@@ -728,6 +728,7 @@
             if (data && data.status === 'error') return;
             allLedgerData = applyPending((data.ledger || []).map(r => { if (r.date && String(r.date).includes('T')) r.date = ymd(new Date(r.date)); r.amount = Number(r.amount) || 0; return r; }));
             ledgerLoaded = true; saveRecipeCache(); if (window.Rc && curTab === 'recipe') Rc.render();
+            try { if (window.Inv && Inv.ledgerReady) Inv.ledgerReady(); } catch (e) {}   // 帳簿の仕入の値段を、買い物リストにも反映
         }).catch(() => {});
     }
     let toastTimer;
@@ -771,7 +772,18 @@ window.Inv = (function () {
     const status = (t) => { $('inv-status').textContent = t || ''; };
     const nowStr = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
 
+    // 入庫の金額は、サーバーの履歴に残らないことがあるので、メモの最後にも［金額:1800］の形で入れておく（画面には出さない）
+    const AMT_RE = /\s*［金額:(\d+(?:\.\d+)?)］\s*$/;
+    function normLogs(list) {
+        return (Array.isArray(list) ? list : []).map(l => {
+            const m = AMT_RE.exec(String(l.note || ''));
+            if (m) { l.note = String(l.note).replace(AMT_RE, ''); if (!(Number(l.amount) > 0)) l.amount = Number(m[1]); }
+            return l;
+        });
+    }
     async function api(payload) {
+        if (payload && payload.type === 'inv_adjust' && Number(payload.amount) > 0 && !AMT_RE.test(payload.note || ''))
+            payload = Object.assign({}, payload, { note: String(payload.note || '') + '［金額:' + Math.round(Number(payload.amount)) + '］' });
         const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ pass: PASS }, payload)) });
         const j = await res.json();
         if (j.status !== 'success') throw new Error(j.message || '保存できませんでした');
@@ -793,13 +805,13 @@ window.Inv = (function () {
         PASS = saved || $('inv-pass').value.trim();
         if (!PASS) return;
         const c = saved && cacheLoad();
-        if (c && Array.isArray(c.items)) { items = c.items; logs = c.logs || []; showBody(); resetForm(); renderAll(); status('↻ 最新を読み込み中'); }
+        if (c && Array.isArray(c.items)) { items = c.items; logs = normLogs(c.logs); showBody(); resetForm(); renderAll(); status('↻ 最新を読み込み中'); }
         else $('inv-lock-msg').textContent = '確認中…';
         try {
             const j = await api({ type: 'inv_list' });
             try { localStorage.setItem(PASS_KEY, PASS); } catch (e) {}
             if (typeof ledgerLoaded !== 'undefined' && !ledgerLoaded) loadLedger();
-            items = j.items; logs = j.logs;
+            items = j.items; logs = normLogs(j.logs);
             showBody(); if (!c) resetForm(); renderAll(); status('');
         } catch (e) {
             const bad = String(e.message).includes('合言葉');
@@ -811,7 +823,7 @@ window.Inv = (function () {
     }
     async function reload() {
         if (loading || !PASS) return; loading = true; status('↻ 読み込み中');
-        try { const j = await api({ type: 'inv_list' }); items = j.items; logs = j.logs; renderAll(); status(''); }
+        try { const j = await api({ type: 'inv_list' }); items = j.items; logs = normLogs(j.logs); renderAll(); status(''); }
         catch (e) { status('⚠️ 読み込めませんでした'); }
         loading = false;
     }
@@ -857,7 +869,23 @@ window.Inv = (function () {
     const PRICE_RE = /\s*［単価:(\d+(?:\.\d+)?)］\s*$/;
     const memoText = (it) => String((it && it.memo) || '').replace(PRICE_RE, '');
     const priceOf = (it) => { const m = PRICE_RE.exec(String((it && it.memo) || '')); return m ? Number(m[1]) : null; };
-    function lastUnit(id) { const l = logs.find(x => x.id === id && Number(x.amount) > 0 && Number(x.delta) > 0); return l ? Math.round(Number(l.amount) / Number(l.delta)) : null; }
+    function buysOf(id) {
+        const it = items.find(i => i.id === id); if (!it) return [];
+        const out = logs.filter(l => l.id === id && Number(l.amount) > 0 && Number(l.delta) > 0);
+        const names = [it.name, it.name + (it.unit ? `（${it.unit}）` : '')];
+        allLedgerData.filter(r => r.type === 'purchase' && /在庫アプリ/.test(r.note || '') && Array.isArray(r.items)).forEach(r => {
+            r.items.forEach(x => {
+                if (!names.includes(x.name)) return;
+                const qty = Number(x.qty) || 1, amount = Math.round((Number(x.price) || 0) * qty), d = String(r.date || '').slice(0, 10).replace(/-/g, '/');
+                if (!(amount > 0)) return;
+                // 同じ日に、同じ数で、もう履歴にある分は重ねない
+                if (out.some(l => String(l.at).slice(0, 10).replace(/-/g, '/') === d && Math.abs(Number(l.delta) - qty) < 0.01)) return;
+                out.push({ at: d + ' 00:00', id, name: it.name, delta: qty, amount, reason: '入庫', note: String(r.note || '').replace('（在庫アプリから入力）', '') + '（帳簿の仕入から）' });
+            });
+        });
+        return out.sort((a, b) => String(b.at).replace(/-/g, '/') < String(a.at).replace(/-/g, '/') ? -1 : 1);
+    }
+    function lastUnit(id) { const l = buysOf(id)[0]; return l ? Math.round(Number(l.amount) / Number(l.delta)) : null; }
     // リストに入っているもの：発注点より少ない品目（✕で外したもの以外）＋在庫から足した品目＋手で追加したもの
     function shopEntries() {
         shop.hide = shop.hide.filter(id => items.some(i => i.id === id && isLow(i)));
@@ -995,7 +1023,7 @@ window.Inv = (function () {
     // 品目の詳細（ポップアップ）：今の数・発注点・値段（前回／平均／買い物リストに入れた金額）・入庫と使用の履歴
     function detail(id) {
         const it = items.find(i => i.id === id); if (!it) return;
-        const lg = logs.filter(l => l.id === id), buys = lg.filter(l => Number(l.amount) > 0 && Number(l.delta) > 0);
+        const lg = logs.filter(l => l.id === id), buys = buysOf(id);
         const unitOf = (l) => Math.round(Number(l.amount) / Number(l.delta));
         const last = buys[0] ? unitOf(buys[0]) : null;
         const avg = buys.length ? Math.round(buys.reduce((t, l) => t + Number(l.amount), 0) / buys.reduce((t, l) => t + Number(l.delta), 0)) : null;
@@ -1203,7 +1231,8 @@ window.Inv = (function () {
     document.addEventListener('visibilitychange', () => { if (!document.hidden && PASS && opened && !Object.keys(pending).length && document.getElementById('section-inventory').style.display !== 'none') reload(); });
 
     function priceList() { return items.map(i => ({ name: i.name, unit: i.unit, price: priceOf(i) ?? lastUnit(i.id) })); }
-    return { detail, closeDetail, clearShop, importOld, priceList, open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, shopQty, shopSuggest, pickSuggest, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
+    function ledgerReady() { if (items.length && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#ip-shop'))) renderShop(); }
+    return { ledgerReady, detail, closeDetail, clearShop, importOld, priceList, open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, shopQty, shopSuggest, pickSuggest, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
 })();
 
 /* ===== レシピ帳 =====
