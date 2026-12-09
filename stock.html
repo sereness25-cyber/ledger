@@ -600,7 +600,8 @@
                         <div class="shop-filter" id="inv-shop-filter"></div>
                         <div id="inv-shop-list"></div>
                         <div class="shop-bulk" id="inv-shop-bulk"><button onclick="Inv.clearShop('done')">✓したものを削除</button><button class="red" onclick="Inv.clearShop('all')">リストを全部削除</button></div>
-                        <label class="shop-led"><input type="checkbox" id="inv-shop-ledger" checked> 金額を入れたものは、仕入にも記録する</label>
+                        <label class="shop-led"><input type="checkbox" id="inv-shop-stock" checked> 在庫にないもの（手で入れたもの）も、在庫に入れる</label>
+                        <label class="shop-led" style="margin-top:6px"><input type="checkbox" id="inv-shop-ledger" checked> 金額を入れたものは、仕入にも記録する</label>
                         <button class="inv-btn full" id="inv-shop-done" onclick="Inv.finishShop()">買い物おわり（✓したものを在庫に入れる）</button>
                         <details class="inv-hint inv-help"><summary>使い方のメモ</summary>上の欄に入れて「追加」（「氷、レモン」のように 、 で区切ると まとめて入ります）。在庫にある名前は、入れている途中に候補が出ます。買ったら左の ○ を押して ✓。最後に「買い物おわり」で在庫と仕入に記録します。発注点より少なくなった品目は、自動でリストに入ります。単価は、前に買ったときの値段が最初から入ります（変えられます）。リストと ✓ は、このスマホに覚えておきます。</details>
                     </div>
@@ -1047,7 +1048,7 @@ window.Inv = (function () {
             if (cur.some(e => e.name === name && !e.on) || added.some(a => a.name === name)) { dup.push(name); return; }
             const done = cur.find(e => e.name === name && e.on);
             if (done) { shop.st[done.key].on = false; added.push({ key: done.key, name }); return; }   // ✓済みなら、もう一度「買う」に戻す
-            const it = items.find(i => i.name === name);
+            const it = items.find(i => nameKey(i.name) === nameKey(name));   // 空白や全角半角がちがっても、在庫の品目として入れる
             if (it) { if (!shop.add.includes(it.id)) shop.add.push(it.id); shop.hide = shop.hide.filter(x => x !== it.id); added.push({ key: it.id, name }); return; }
             const key = 'x' + (Date.now() + k); shop.extra.push({ key, name }); added.push({ key, name });
         });
@@ -1095,11 +1096,20 @@ window.Inv = (function () {
             jobs.push({ key: e.key, it: e.it, ex: e.ex, qty: e.qty > 0 ? e.qty : 1, price: e.amount || 0 });
         }
         if (!jobs.length) return alert('買ったものに ✓ をつけてください');
+        // 手で入れたもの（在庫にない名前）も、在庫に入れる。同じ名前の品目があればそれに足す
+        const toStock = $('inv-shop-stock') ? $('inv-shop-stock').checked : true, fresh = [];
+        jobs.forEach(j => { if (j.it || !toStock) return; const same = items.find(i => nameKey(i.name) === nameKey(j.ex.name)); if (same) j.it = same; else fresh.push(j.ex.name); });
         const sum = jobs.reduce((t, j) => t + j.price, 0);
-        if (!confirm(`${jobs.length}品を記録します。` + (sum && toLedger ? `\n仕入：合計 ${yen(sum)}` : '') + `\nよろしいですか？`)) return;
+        if (!confirm(`${jobs.length}品を在庫に入れます。` + (fresh.length ? `\n在庫に新しく作る：${fresh.join('、')}` : '') + (sum && toLedger ? `\n仕入：合計 ${yen(sum)}` : '') + `\nよろしいですか？`)) return;
         status('↻ 保存中'); let ok = 0; const bought = [];
         for (const j of jobs) {
             try {
+                if (!j.it && toStock) {   // 在庫にまだない品目を作ってから入庫する
+                    const cat = CATEGORIES.includes(j.ex.cat) ? j.ex.cat : 'その他';
+                    const r = await api({ type: 'inv_save_item', item: { id: '', category: cat, name: j.ex.name, unit: '', qty: 0, reorder: null, memo: '' } });
+                    items = r.items; j.it = items.find(i => i.name === j.ex.name) || null;
+                    if (!j.it) throw new Error('在庫に品目を作れませんでした');
+                }
                 if (j.it) {
                     const p = { type: 'inv_adjust', id: j.it.id, delta: j.qty, reason: '入庫', note: '買い物リスト' }; if (j.price) p.amount = j.price;
                     const r = await api(p), before = j.it.qty; j.it.qty = r.qty;
