@@ -923,6 +923,10 @@ window.Inv = (function () {
         detail(id); renderShop(); showToast('帳簿の「' + name + '」を、この品目の記録にしました');
     }
     function noBuysHtml(it) {
+        const ver = '<div style="text-align:right;font-size:10px;color:#bbb;margin-top:4px">在庫アプリ 12/9-d版</div>';
+        return noBuysBody(it) + ver;
+    }
+    function noBuysBody(it) {
         if (ledgerFresh === 'err') return '<div class="dt-none">帳簿の仕入を読みこめませんでした（電波か合言葉を確かめて、ページを読みこみ直してください）</div>';
         if (ledgerFresh !== 'ok') return '<div class="dt-none">帳簿の仕入を読みこみ中です…（しばらくして開き直してください）</div>';
         const all = ledgerBuys(), named = all.filter(r => r.items.some(x => x && typeof x === 'object' && x.name)).length, c = aliasCands(it);
