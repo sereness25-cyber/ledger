@@ -869,18 +869,21 @@ window.Inv = (function () {
     const PRICE_RE = /\s*［単価:(\d+(?:\.\d+)?)］\s*$/;
     const memoText = (it) => String((it && it.memo) || '').replace(PRICE_RE, '');
     const priceOf = (it) => { const m = PRICE_RE.exec(String((it && it.memo) || '')); return m ? Number(m[1]) : null; };
+    // 名前のちがい（空白・全角半角・うしろの（本）など）を気にせずくらべる
+    const nameKey = (n) => String(n || '').normalize('NFKC').replace(/[（(][^）)]*[）)]\s*$/, '').replace(/\s+/g, '').toLowerCase();
     function buysOf(id) {
         const it = items.find(i => i.id === id); if (!it) return [];
         const out = logs.filter(l => l.id === id && Number(l.amount) > 0 && Number(l.delta) > 0);
-        const names = [it.name, it.name + (it.unit ? `（${it.unit}）` : '')];
-        allLedgerData.filter(r => r.type === 'purchase' && /在庫アプリ/.test(r.note || '') && Array.isArray(r.items)).forEach(r => {
+        // 帳簿の仕入（在庫アプリから入れたもの・帳簿で手で入れたもの どちらも）から、名前が同じ品目の値段をひろう
+        const key = nameKey(it.name);
+        allLedgerData.filter(r => r.type === 'purchase' && Array.isArray(r.items)).forEach(r => {
             r.items.forEach(x => {
-                if (!names.includes(x.name)) return;
+                if (!key || nameKey(x.name) !== key) return;
                 const qty = Number(x.qty) || 1, amount = Math.round((Number(x.price) || 0) * qty), d = String(r.date || '').slice(0, 10).replace(/-/g, '/');
                 if (!(amount > 0)) return;
                 // 同じ日に、同じ数で、もう履歴にある分は重ねない
                 if (out.some(l => String(l.at).slice(0, 10).replace(/-/g, '/') === d && Math.abs(Number(l.delta) - qty) < 0.01)) return;
-                out.push({ at: d + ' 00:00', id, name: it.name, delta: qty, amount, reason: '入庫', note: String(r.note || '').replace('（在庫アプリから入力）', '') + '（帳簿の仕入から）' });
+                out.push({ at: d + ' 00:00', id, name: it.name, delta: qty, amount, reason: '入庫', note: (String(r.note || '').replace('（在庫アプリから入力）', '') || '仕入') + '（帳簿から）' });
             });
         });
         return out.sort((a, b) => String(b.at).replace(/-/g, '/') < String(a.at).replace(/-/g, '/') ? -1 : 1);
