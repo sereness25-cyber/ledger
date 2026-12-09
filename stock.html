@@ -678,7 +678,7 @@
     const todayStr = ymd(new Date());
     const yen = (n) => '¥' + (Number(n) || 0).toLocaleString();
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    let allLedgerData = [], ledgerLoaded = false;
+    let allLedgerData = [], ledgerLoaded = false, ledgerFresh = '';   // ledgerFresh：仕入まで読めたか（'ok'／'err'）
     // レシピも、前に読み込んだものをすぐ表示（帳簿のデータ全体は、後ろで読み込む）
     const RC_CACHE = 'stock_recipes_v1';
     try { const c = JSON.parse(localStorage.getItem(RC_CACHE) || 'null'); if (Array.isArray(c)) { allLedgerData = applyPendingSafe(c); ledgerLoaded = true; } } catch (e) {}
@@ -691,6 +691,12 @@
     function saveQueue(q) { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch (e) {} }
     function enqueue(payload) { const q = loadQueue(); q.push(payload); saveQueue(q); updateSyncStatus(); flushQueue(); }
     const LPASS_KEY = 'sereness_inv_pass';
+    // 帳簿の明細（items）は、文字（JSON）で返ってくることがあるので、配列に直す
+    function recItems(r) {
+        let it = r && r.items;
+        if (typeof it === 'string') { try { it = JSON.parse(it); } catch (e) { it = []; } }
+        return Array.isArray(it) ? it.filter(x => x && typeof x === 'object') : [];
+    }
     function ledgerPass() { try { return localStorage.getItem(LPASS_KEY) || ''; } catch (e) { return ''; } }
     async function postGas(payload) {
         try { await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ pass: ledgerPass() }, payload)) }); return true; }
@@ -729,11 +735,11 @@
     function loadLedger() {
         if (!ledgerPass()) return Promise.resolve();
         return fetch(GAS_URL + '?pass=' + encodeURIComponent(ledgerPass())).then(r => r.json()).then(data => {
-            if (data && data.status === 'error') return;
-            allLedgerData = applyPending((data.ledger || []).map(r => { if (r.date && String(r.date).includes('T')) r.date = ymd(new Date(r.date)); r.amount = Number(r.amount) || 0; return r; }));
-            ledgerLoaded = true; saveRecipeCache(); if (window.Rc && curTab === 'recipe') Rc.render();
+            if (data && data.status === 'error') { ledgerFresh = 'err'; return; }
+            allLedgerData = applyPending((data.ledger || []).map(r => { if (r.date && String(r.date).includes('T')) r.date = ymd(new Date(r.date)); r.amount = Number(r.amount) || 0; r.items = recItems(r); return r; }));
+            ledgerLoaded = true; ledgerFresh = 'ok'; saveRecipeCache(); if (window.Rc && curTab === 'recipe') Rc.render();
             try { if (window.Inv && Inv.ledgerReady) Inv.ledgerReady(); } catch (e) {}   // 帳簿の仕入の値段を、買い物リストにも反映
-        }).catch(() => {});
+        }).catch(() => { ledgerFresh = 'err'; });
     }
     let toastTimer;
     function showToast(m) { const t = document.getElementById('toast'); t.classList.remove('undo'); t.onclick = null; t.textContent = m; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 2500); }
@@ -880,7 +886,7 @@ window.Inv = (function () {
     // 「これも同じ品目」にした帳簿の名前（このスマホに覚える）
     const ALIAS_KEY = 'inv_alias_v1';
     let alias = {}; try { alias = JSON.parse(localStorage.getItem(ALIAS_KEY) || '{}'); } catch (e) {}
-    const ledgerBuys = () => allLedgerData.filter(r => r && r.type === 'purchase' && Array.isArray(r.items));
+    const ledgerBuys = () => allLedgerData.filter(r => r && r.type === 'purchase').map(r => { r.items = recItems(r); return r; }).filter(r => r.items.length);
     const sameItem = (it, nm) => {
         const k = nameKey(nm), b = baseKey(nm);
         return !!k && (k === nameKey(it.name) || (b.length >= 2 && b === baseKey(it.name)) || (alias[it.id] || []).includes(k));
@@ -917,7 +923,8 @@ window.Inv = (function () {
         detail(id); renderShop(); showToast('帳簿の「' + name + '」を、この品目の記録にしました');
     }
     function noBuysHtml(it) {
-        if (!ledgerLoaded) return '<div class="dt-none">帳簿の仕入を読みこみ中です…（しばらくして開き直してください）</div>';
+        if (ledgerFresh === 'err') return '<div class="dt-none">帳簿の仕入を読みこめませんでした（電波か合言葉を確かめて、ページを読みこみ直してください）</div>';
+        if (ledgerFresh !== 'ok') return '<div class="dt-none">帳簿の仕入を読みこみ中です…（しばらくして開き直してください）</div>';
         const all = ledgerBuys(), named = all.filter(r => r.items.some(x => x && typeof x === 'object' && x.name)).length, c = aliasCands(it);
         return `<div class="dt-none">金額つきの記録が見つかりませんでした。<br><small>帳簿の仕入 ${all.length}件（品名つき ${named}件）を調べましたが、「${h(it.name)}」と同じ名前のものはありません。</small></div>`
             + (c.length ? `<div class="dt-cand"><b>名前が似ている帳簿の記録</b>（同じものなら押してください）${c.map(x => `<button onclick="Inv.addAlias('${h(it.id)}', this.dataset.n)" data-n="${h(x.name)}">${h(x.name)} <small>${yen(x.price)}・${x.n}回</small></button>`).join('')}</div>` : '')
