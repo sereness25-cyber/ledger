@@ -482,6 +482,9 @@
         .dt-cand { margin-top: 8px; font-size: 0.85em; color: #555; } .dt-cand b { display: block; margin-bottom: 6px; }
         .dt-cand button { display: block; width: 100%; text-align: left; margin-top: 6px; border: 1px solid #2f7d6d; background: #f1faf6; color: #24584c; border-radius: 8px; padding: 9px 10px; font-size: 1em; cursor: pointer; }
         .dt-cand button small { color: #6b7d74; margin-left: 6px; }
+        .bulk-row { display: flex; align-items: center; gap: 8px; padding: 7px 2px; border-bottom: 1px solid #eee; }
+        .bulk-row span { flex: 1; min-width: 0; font-size: 0.92em; } .bulk-row span small { display: block; color: #999; font-size: 0.78em; }
+        .bulk-row input { width: 96px; margin: 0; text-align: right; font-size: 16px; padding: 7px 8px; } .bulk-row input.chg { border-color: #2f7d6d; background: #f1faf6; }
         #section-inventory .shop-top { padding: 10px 12px; border: 2px solid #cfe3da; }
         #section-inventory .shop-add { display: flex; gap: 6px; } #section-inventory .shop-add input { flex: 1; min-width: 0; margin: 0; font-size: 16px; padding: 11px 10px; }
         #section-inventory .shop-add .inv-btn { padding: 0 18px; flex: none; }
@@ -634,6 +637,12 @@
                         <label>メモ <span class="inv-hint">（任意・買う店など）</span></label><input id="inv-f-memo" placeholder="例：業務スーパー">
                         <button class="inv-btn full" onclick="Inv.saveItem()" id="inv-f-save">追加する</button>
                         <button class="inv-btn gray full" onclick="Inv.resetForm()" id="inv-f-cancel" hidden>やめる</button>
+                    </details>
+                    <details class="inv-card" id="inv-bulk"><summary><b>💴 単価をまとめて入れる</b> <span class="inv-hint">（今までの値段を、ここで一度に）</span></summary>
+                        <p class="inv-hint" style="margin:6px 0 8px">1つあたりの値段を入れて「保存」。買い物リストの単価に最初から入り、詳細の「登録の単価」にも出ます。空のままの品目は変えません。</p>
+                        <input type="search" id="inv-bulk-q" placeholder="品名でしぼる" oninput="Inv.renderBulk()" style="margin:0 0 6px">
+                        <div id="inv-bulk-list"></div>
+                        <button class="inv-btn full" id="inv-bulk-save" onclick="Inv.saveBulk()">入れた単価を保存</button>
                     </details>
                     <div id="inv-item-list"></div>
                 </section>
@@ -1059,7 +1068,9 @@ window.Inv = (function () {
             if (cur.some(e => e.name === name && !e.on) || added.some(a => a.name === name)) { dup.push(name); return; }
             const done = cur.find(e => e.name === name && e.on);
             if (done) { shop.st[done.key].on = false; added.push({ key: done.key, name }); return; }   // ✓済みなら、もう一度「買う」に戻す
-            const it = items.find(i => nameKey(i.name) === nameKey(name));   // 空白や全角半角がちがっても、在庫の品目として入れる
+            // 空白や全角半角がちがっても、量（300g など）がなくても、在庫の品目として入れる（もとの名前が1つに決まるときだけ）
+            const byBase = items.filter(i => baseKey(i.name).length >= 2 && baseKey(i.name) === baseKey(name));
+            const it = items.find(i => nameKey(i.name) === nameKey(name)) || (byBase.length === 1 ? byBase[0] : null);
             if (it) { if (!shop.add.includes(it.id)) shop.add.push(it.id); shop.hide = shop.hide.filter(x => x !== it.id); added.push({ key: it.id, name }); return; }
             const key = 'x' + (Date.now() + k); shop.extra.push({ key, name }); added.push({ key, name });
         });
@@ -1149,7 +1160,38 @@ window.Inv = (function () {
             <span class="${l.delta >= 0 ? 'plus' : 'minus'}">${l.delta > 0 ? '+' : ''}${fmt(l.delta)}</span><span style="color:#888; font-size:0.85em; white-space:nowrap;">→ ${fmt(l.after)}</span></div>`).join('')
             : '<div class="inv-empty">履歴はまだありません</div>';
     }
+    // 単価をまとめて入れる
+    const bulkVal = {};
+    function renderBulk() {
+        const box = $('inv-bulk-list'); if (!box) return;
+        const q = nameKey($('inv-bulk-q').value);
+        const list = items.filter(i => !q || nameKey(i.name).includes(q));
+        box.innerHTML = list.length ? grouped(list).map(([c, arr]) => `<div class="shop-h">● ${h(c)}</div>` + arr.map(i => {
+            const cur = priceOf(i), last = lastUnit(i.id), v = bulkVal[i.id] ?? (cur != null ? String(cur) : '');
+            return `<div class="bulk-row"><span>${h(i.name)}<small>${cur != null ? '登録 ' + yen(cur) : '未登録'}${last != null ? '・前回 ' + yen(last) : ''}</small></span><input type="text" inputmode="numeric" placeholder="${last != null ? last : '円'}" value="${h(v)}" class="${bulkVal[i.id] !== undefined ? 'chg' : ''}" oninput="Inv.bulkSet('${h(i.id)}', this)">円</div>`;
+        }).join('')).join('') : '<div class="inv-empty">見つかりません</div>';
+        const n = Object.keys(bulkVal).length; $('inv-bulk-save').textContent = n ? `入れた単価を保存（${n}品目）` : '入れた単価を保存';
+    }
+    function bulkSet(id, el) {
+        const it = items.find(i => i.id === id), cur = priceOf(it), v = el.value.trim();
+        if (v === (cur != null ? String(cur) : '')) delete bulkVal[id]; else bulkVal[id] = v;
+        el.classList.toggle('chg', bulkVal[id] !== undefined);
+        const n = Object.keys(bulkVal).length; $('inv-bulk-save').textContent = n ? `入れた単価を保存（${n}品目）` : '入れた単価を保存';
+    }
+    async function saveBulk() {
+        const ids = Object.keys(bulkVal); if (!ids.length) return showToast('変えた単価はありません');
+        for (const id of ids) { const v = bulkVal[id]; if (v !== '' && !(toNum(v) >= 0)) { const it = items.find(i => i.id === id); return alert(`${it ? it.name : ''} の単価は数字で入れてください`); } }
+        const btn = $('inv-bulk-save'); btn.disabled = true; status('↻ 保存中'); let ok = 0;
+        for (const id of ids) {
+            const it = items.find(i => i.id === id); if (!it) continue; const v = bulkVal[id];
+            const memo = (memoText(it) + (v !== '' ? ` ［単価:${Math.round(toNum(v) * 100) / 100}］` : '')).trim();
+            try { const j = await api({ type: 'inv_save_item', item: Object.assign({}, it, { memo }) }); items = j.items; delete bulkVal[id]; ok++; }
+            catch (e) { alert(`${it.name} を保存できませんでした：${e.message}`); break; }
+        }
+        btn.disabled = false; renderAll(); status('✓ 保存しました'); showToast(`${ok}品目の単価を保存しました`);
+    }
     function renderItems() {
+        renderBulk();
         $('inv-item-list').innerHTML = grouped(items).map(([c, arr]) => `<div class="inv-cat">${h(c)}<small>${arr.length}品目</small></div>` + arr.map(i => `
             <div class="inv-row"><div class="inv-main"><div class="inv-name">${h(i.name)}</div><div class="inv-sub">${fmt(i.qty)}${h(i.unit)}${hasRe(i) ? `・発注点 ${fmt(i.reorder)}` : ''}${priceOf(i) != null ? '・単価 ' + yen(priceOf(i)) : ''}${memoText(i) ? '・' + h(memoText(i)) : ''}</div></div>
             <button class="inv-btn sub" onclick="Inv.editItem('${h(i.id)}')">編集</button><button class="inv-btn red" onclick="Inv.deleteItem('${h(i.id)}')">削除</button></div>`).join('')).join('');
@@ -1290,7 +1332,7 @@ window.Inv = (function () {
 
     function priceList() { return items.map(i => ({ name: i.name, unit: i.unit, price: priceOf(i) ?? lastUnit(i.id) })); }
     function ledgerReady() { if (items.length && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#ip-shop'))) renderShop(); }
-    return { addAlias, ledgerReady, detail, closeDetail, clearShop, importOld, priceList, open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, shopQty, shopSuggest, pickSuggest, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
+    return { renderBulk, bulkSet, saveBulk, addAlias, ledgerReady, detail, closeDetail, clearShop, importOld, priceList, open, unlock, tab, renderStock, renderLogs, copyShop, shopCheck, shopSet, addExtra, removeExtra, shopQty, shopSuggest, pickSuggest, finishShop, shopFilter, addFromStock, removeShop, step, openSheet, closeSheet, setMode, applySheet, editItem, saveItem, deleteItem, resetForm };
 })();
 
 /* ===== レシピ帳 =====
