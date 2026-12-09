@@ -524,6 +524,7 @@
     <div class="pane pane-input">
         <div id="edit-banner">現在、過去の記録を編集中です...</div>
         <input type="hidden" id="edit-id">
+        <div id="dup-banner" style="display:none; background:#fff4e6; border:1px solid #f0d2a8; border-radius:12px; padding:12px; margin-bottom:12px; font-size:0.9em; line-height:1.6;"></div>
 
         <div id="section-sales">
             <div class="today-status" id="today-status"></div>
@@ -823,7 +824,35 @@
         });
     }
 
-    function renderAll() { renderReport(); renderCalendar(); renderTodayStatus(); renderAnalysis(); }
+    function renderAll() { renderReport(); renderCalendar(); renderTodayStatus(); renderAnalysis(); try { renderDups(); } catch (e) {} }
+    // 同じ仕入が2回入っているもの（同じ日・区分・金額・明細）。いちばん古い1件を残して、あとを消せるようにする
+    function findDups() {
+        const g = {};
+        allLedgerData.filter(r => r.type === 'purchase').forEach(r => {
+            const k = [r.date, r.category, r.amount, JSON.stringify((r.items || []).map(i => [i.name, Number(i.price) || 0, Number(i.qty) || 0]))].join('|');
+            (g[k] = g[k] || []).push(r);
+        });
+        return Object.values(g).filter(a => a.length > 1).map(a => a.sort((x, y) => x.id - y.id));
+    }
+    function renderDups() {
+        const el = document.getElementById('dup-banner'), d = findDups();
+        if (!d.length) { el.style.display = 'none'; return; }
+        const extra = d.reduce((t, a) => t + a.length - 1, 0), money = d.reduce((t, a) => t + a[0].amount * (a.length - 1), 0);
+        el.innerHTML = `<b>⚠️ 同じ仕入が2回以上入っています（よけいな分 ${extra}件・${yen(money)}）</b><br>`
+            + d.map(a => `・${esc(a[0].date.replace(/-/g, '/'))} ${esc(a[0].category)} ${yen(a[0].amount)} × ${a.length}回`).join('<br>')
+            + `<br><button type="button" onclick="deleteDups()" style="margin-top:8px; background:#d9534f; color:#fff; border:none; border-radius:8px; padding:9px 14px; font-weight:bold; cursor:pointer;">よけいな分を削除する（1件ずつ残す）</button>`;
+        el.style.display = 'block';
+    }
+    function deleteDups() {
+        const d = findDups(), del = d.flatMap(a => a.slice(1));
+        if (!del.length) return;
+        if (!confirm(`同じ仕入のよけいな分 ${del.length}件（${yen(del.reduce((t, r) => t + r.amount, 0))}）を削除します。\nそれぞれ1件は残ります。よろしいですか？`)) return;
+        const ids = new Set(del.map(r => r.id));
+        allLedgerData = allLedgerData.filter(r => !ids.has(r.id));
+        saveQueue(loadQueue().filter(p => !(p.type === 'ledger_save' && ids.has(p.record.id))));
+        del.forEach(r => enqueue({ type: 'ledger_delete', id: r.id }));
+        renderAll(); showToast(`${del.length}件を削除しました`);
+    }
 
     /* ===== タブと画面の並び ===== */
     const isWide = () => window.matchMedia('(min-width: 960px)').matches;
