@@ -513,7 +513,7 @@
         #section-inventory .shop-sug { display: flex; flex-wrap: wrap; gap: 6px; } #section-inventory .shop-sug:not(:empty) { margin-top: 8px; }
         #section-inventory .shop-sug button { border: 1px solid #2f7d6d; background: #f1faf6; color: #24584c; border-radius: 999px; padding: 6px 12px; font-size: 0.85em; cursor: pointer; }
         #section-inventory .shop-sug button small { color: #6b7d74; margin-left: 4px; }
-        #section-inventory .shop-top #inv-shop-soon:not(:empty) { margin-top: 4px; }
+        #section-inventory .shop-soonbox:empty { display: none; } #section-inventory .shop-soonbox .shop-h { margin-top: 0; }
         #section-inventory .shop-cnt { font-weight: normal; font-size: 0.8em; color: #6b7d74; }
         #section-inventory .shop-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 0 0; font-size: 0.85em; color: #6b7d74; }
         #section-inventory .shop-sum b { font-size: 1.35em; color: #24584c; }
@@ -614,7 +614,6 @@
                         <div class="shop-add"><input type="text" id="inv-shop-new" placeholder="＋ 買うものを入れる（例：氷、レモン）" enterkeyhint="done" autocomplete="off" oninput="Inv.shopSuggest()" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();Inv.addExtra()}"><button class="inv-btn" onclick="Inv.addExtra()">追加</button></div>
                         <div class="shop-sug" id="inv-shop-sug"></div>
                         <div class="shop-add2"><select id="inv-shop-pick" onchange="Inv.addFromStock(this.value)"></select></div>
-                        <div id="inv-shop-soon"></div>
                     </div>
                     <div class="inv-card" style="padding-bottom:6px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -629,6 +628,7 @@
                         <button class="inv-btn full" id="inv-shop-done" onclick="Inv.finishShop()">買い物おわり（✓したものを在庫に入れる）</button>
                         <details class="inv-hint inv-help"><summary>使い方のメモ</summary>上の欄に入れて「追加」（「氷、レモン」のように 、 で区切ると まとめて入ります）。在庫にある名前は、入れている途中に候補が出ます。買ったら左の ○ を押して ✓。最後に「買い物おわり」で在庫と仕入に記録します。発注点より少なくなった品目は、自動でリストに入ります。単価は、前に買ったときの値段が最初から入ります（変えられます）。リストと ✓ は、このスマホに覚えておきます。</details>
                     </div>
+                    <div class="inv-card shop-soonbox" id="inv-shop-soon"></div>
                 </section>
 
                 <section class="inv-panel" id="ip-log">
