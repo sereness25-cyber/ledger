@@ -1528,7 +1528,7 @@ const Rc = (() => {
             <div class="rc-ocr-thumbs" id="ocr-th"></div>
             <label>説明文を貼りつけてもOK（なくてもOK）</label>
             <textarea id="ocr-t" style="min-height:90px" placeholder="インスタの説明文などをコピーして、ここに貼りつけ"></textarea>
-            <div class="rc-ocr-msg" id="ocr-msg"></div><div class="rc-ocr-bar" id="ocr-bar" hidden><i></i></div>
+            <div class="rc-ocr-msg" id="ocr-msg"></div><div style="font-size:11px;color:#bbb;text-align:right">読み取り 12/11-b版</div><div class="rc-ocr-bar" id="ocr-bar" hidden><i></i></div>
             <div class="rc-acts"><button onclick="Rc.close()">やめる</button><button class="pri" id="ocr-go" onclick="Rc.ocrRun()">読み取ってレシピにする</button></div></div>`);
     }
     function ocrPick(inp) {
@@ -1541,19 +1541,32 @@ const Rc = (() => {
         return new Promise((ok, ng) => { const sc = document.createElement('script'); sc.src = OCR_JS; sc.onload = ok; sc.onerror = () => ng(new Error('読み取りの部品を読みこめませんでした（電波を確かめてください）')); document.head.appendChild(sc); });
     }
     // 読みやすいように：小さい画像は大きく、色は白黒に
+    // 読みやすいように画像をととのえる。3通り作って、いちばんよく読めたものを使う
+    //  gray: ふつうの白黒 / white: 写真の上の「白い文字」だけを取り出す（インスタ動画の字幕など） / dark: 色のついた背景の上の「黒い文字」だけ
     function prepImg(f) {
         return new Promise((ok, ng) => {
             const img = new Image(), url = URL.createObjectURL(f);
             img.onload = () => {
-                const sc = Math.min(2.5, Math.max(1, 1600 / img.width)), c = document.createElement('canvas');
-                c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
-                const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-                const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
-                for (let i = 0; i < a.length; i += 4) { const g = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; a[i] = a[i + 1] = a[i + 2] = g; }
-                x.putImageData(d, 0, 0); URL.revokeObjectURL(url); ok(c);
+                const sc = Math.min(2.5, Math.max(0.5, 1600 / img.width)), W = Math.round(img.width * sc), H = Math.round(img.height * sc);
+                const c0 = document.createElement('canvas'); c0.width = W; c0.height = H;
+                const x0 = c0.getContext('2d'); x0.fillStyle = '#fff'; x0.fillRect(0, 0, W, H); x0.drawImage(img, 0, 0, W, H);
+                const src = x0.getImageData(0, 0, W, H).data; URL.revokeObjectURL(url);
+                const mk = fn => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), d = x.createImageData(W, H), a = d.data;
+                    for (let i = 0; i < a.length; i += 4) { const v = fn(src[i], src[i + 1], src[i + 2]); a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255; } x.putImageData(d, 0, 0); return c; };
+                ok({
+                    gray: mk((r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b),
+                    white: mk((r, g, b) => (Math.min(r, g, b) > 205 && Math.max(r, g, b) - Math.min(r, g, b) < 40) ? 0 : 255),
+                    dark: mk((r, g, b) => Math.max(r, g, b) < 85 ? 0 : 255),
+                });
             };
             img.onerror = () => ng(new Error('この画像は読みこめませんでした')); img.src = url;
         });
+    }
+    // 読めた度合い：自信の高さ × 日本語の文字数（でたらめな記号ばかりだと低くなる）
+    function ocrScore(d) {
+        const t = d.text || '', jp = (t.match(/[぀-ヿ一-鿿]/g) || []).length;
+        const good = (d.words || []).filter(w => w.confidence > 60).map(w => w.text).join('').length;
+        return (d.confidence || 0) * Math.log(1 + jp) + good;
     }
     async function ocrRun() {
         const pasted = $('ocr-t').value.trim();
@@ -1568,14 +1581,27 @@ const Rc = (() => {
                 const w = await Tesseract.createWorker('jpn', 1, Object.assign({}, OCR_OPT, { logger: m => {
                     if (m.status === 'recognizing text') { bar.firstChild.style.width = Math.round(((cur + m.progress) / ocrFiles.length) * 100) + '%'; msg.textContent = `読み取り中…（${cur + 1}/${ocrFiles.length}枚目）`; }
                 } }));
-                for (; cur < ocrFiles.length; cur++) { const c = await prepImg(ocrFiles[cur]); const r = await w.recognize(c); texts.push(r.data.text || ''); }
+                for (; cur < ocrFiles.length; cur++) {
+                    const v = await prepImg(ocrFiles[cur]); let best = null;
+                    for (const k of ['gray', 'white', 'dark']) {
+                        const r = await w.recognize(v[k], {}, { text: true, blocks: true }); const d = r.data;
+                        if (!d.words && d.blocks) d.words = d.blocks.flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || []).flatMap(l => l.words || [])));
+                        const sc = ocrScore(d); if (!best || sc > best.sc) best = { sc, text: d.text || '' };
+                        if (k === 'gray' && d.confidence >= 80) break; // ふつうの画面ならこれで十分
+                    }
+                    texts.push(best.text);
+                }
                 await w.terminate();
             }
         } catch (e) { btn.disabled = false; bar.hidden = true; msg.textContent = '⚠️ ' + (e.message || e); return; }
         if (pasted) texts.push(pasted);
         const raw = cleanOcr(texts.join('\n'));
         const r = parseRecipe(raw);
-        if (!r.ing.length && !r.st) { btn.disabled = false; bar.hidden = true; msg.textContent = '⚠️ 文字がうまく読めませんでした。明るく、文字が大きく写った画像でためしてください。'; return; }
+        if (!r.ing.length && !r.st) {
+            btn.disabled = false; bar.hidden = true;
+            if (!raw.replace(/\s/g, '')) { msg.textContent = '⚠️ 文字が見つかりませんでした。文字が大きく写るように、拡大してからスクショしてみてください。'; return; }
+            r.st = raw; // 材料・作り方の見出しが見つからないときは、読めた文をそのまま作り方に入れておく
+        }
         edit(0, Object.assign(r, { raw }));
     }
     // 読み取りの くせ を直す：日本語の文字のあいだの空白を消す・記号のゆれをそろえる
@@ -1587,6 +1613,7 @@ const Rc = (() => {
     }
     const QTY = /((大さじ|小さじ|約|各)?\s*\d+(?:[.\/]\d+)?\s*(?:〜|~|-)?\s*\d*\s*(?:g|kg|ml|mL|cc|l|L|個|本|枚|杯|片|かけ|束|袋|缶|合|カップ|cm|切れ|房|丁|パック|粒|滴|振り|さじ)?|少々|適量|適宜|ひとつまみ|お好みで|数滴|お好み|大さじ\s*\d+(?:\/\d+)?|小さじ\s*\d+(?:\/\d+)?)\s*$/;
     const STEP_RE = /^(?:step\s*\d+|\d{1,2}\s*[.)．、:：]|[①-⑳]|\(\d{1,2}\)|\d{1,2}(?=\s*[^\d\s%gml個本枚杯]))\s*/i;
+    const AMT_HINT = /\d|大さじ|小さじ|少々|適量|適宜|お好み|ひとつまみ/;
     function parseRecipe(t) {
         let lines = t.split('\n').filter(l => !/^#/.test(l));
         const hING = /^[【\[〈<◆■●▼・\s]*(材料|ざいりょう|用意するもの|Ingredients)/i, hST = /^[【\[〈<◆■●▼・\s]*(作り方|つくり方|手順|レシピ$|How to)/i, hMEMO = /^[【\[〈<◆■●▼・\s]*(ポイント|コツ|メモ|保存|注意|POINT)/i;
@@ -1599,11 +1626,13 @@ const Rc = (() => {
             if (!mode) {
                 // 見出しがないとき：量のついた行は材料、番号のついた行は作り方
                 if (iI < 0 && iS < 0) { if (STEP_RE.test(l)) { mode = 's'; } else if (QTY.test(l) && l.length < 30) { ing.push(splitIng(l)); return; } else { head.push(l); return; } }
+                else if (iI < 0 && !STEP_RE.test(l) && l.length < 30 && i > 0 && AMT_HINT.test(l)) { ing.push(splitIng(l)); return; } // 「材料」の見出しが読めなかったとき
                 else { head.push(l); return; }
             }
             if (mode === 'i') { if (STEP_RE.test(l) && !QTY.test(l)) { mode = 's'; } else { const x = l.replace(/^[・\-*●○◎◇◆▪︎•]\s*/, ''); if (x) ing.push(splitIng(x)); return; } }
             if (mode === 's') {
                 if (STEP_RE.test(l)) steps.push(l.replace(STEP_RE, '').trim());
+                else if (/^\S[。.．、)）]\s*\S{3}/.test(l)) steps.push(l.replace(/^\S[。.．、)）]\s*/, '').trim()); // 「1.」が「L。」などに読みまちがえられたとき
                 else if (steps.length && !/[。!！]$/.test(steps[steps.length - 1]) && l.length < 40) steps[steps.length - 1] += l;
                 else steps.push(l.replace(/^[・\-*●○◎]\s*/, ''));
                 return;
@@ -1622,6 +1651,8 @@ const Rc = (() => {
         l = l.replace(/^[・\-*●○◎◇◆▪︎•]\s*/, '').replace(/[…‥\.。・]{2,}|[:：]/g, ' ').trim();
         const m = QTY.exec(l);
         if (m && m.index > 0) return [l.slice(0, m.index).replace(/[\s…‥.・]+$/, '').trim(), m[0].trim().replace(/\s+/g, ''), ''];
+        const k = l.search(/\s(?=\S*(\d|大さじ|小さじ))|大さじ|小さじ|\d/); // 量が読みまちがえられても、数字の前で分ける
+        if (k > 0) return [l.slice(0, k).trim(), l.slice(k).trim().replace(/\s+/g, ''), ''];
         return [l, '', ''];
     }
     function hint(inp) {
