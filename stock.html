@@ -281,7 +281,15 @@
         .tab-btn.active-recipe { background: #8a5a3c; color: white; border-color: #8a5a3c; }
         /* ===== レシピ帳 ===== */
         .rc-top { display: flex; gap: 8px; margin-bottom: 10px; }
-        .rc-top input { flex: 1; margin: 0; }
+        .rc-top input { flex: 1; margin: 0; min-width: 0; }
+        .rc-add2 { background: #fff !important; color: #8a5a3c !important; border: 1px solid #8a5a3c !important; }
+        .rc-ocr-drop { display: block; border: 2px dashed #d9c3ad; border-radius: 12px; padding: 18px 12px; text-align: center; color: #8a5a3c; font-weight: bold; cursor: pointer; background: #fffaf4; }
+        .rc-ocr-drop small { display: block; font-weight: normal; color: #999; margin-top: 4px; }
+        .rc-ocr-thumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; } .rc-ocr-thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #eee; }
+        .rc-ocr-msg { margin: 10px 0 0; font-size: 13px; color: #8a5a3c; min-height: 1.4em; }
+        .rc-ocr-bar { height: 6px; background: #f1e6da; border-radius: 3px; overflow: hidden; margin-top: 6px; } .rc-ocr-bar i { display: block; height: 100%; width: 0; background: #8a5a3c; transition: width .2s; }
+        .rc-note { background: #fff4e6; border: 1px solid #f0d2a8; border-radius: 10px; padding: 9px 10px; font-size: 13px; line-height: 1.6; margin-bottom: 8px; }
+        .rc-raw summary { font-size: 12.5px; color: #8a5a3c; cursor: pointer; margin-top: 8px; } .rc-raw pre { white-space: pre-wrap; font-size: 12px; background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 8px; max-height: 200px; overflow: auto; }
         .rc-add { flex: none; border: 0; border-radius: 8px; background: #8a5a3c; color: #fff; font-weight: bold; padding: 0 14px; font-size: 14px; cursor: pointer; }
         .rc-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; -webkit-overflow-scrolling: touch; }
         .rc-chip { flex: none; border: 1px solid #dccbbb; background: #fff; color: #7a6152; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; }
@@ -676,7 +684,7 @@
         </div>
 
         <div id="section-recipe" style="display: none;">
-            <div class="rc-top"><input type="search" id="rc-q" placeholder="🔍 レシピをさがす" oninput="Rc.render()"><button class="rc-add" onclick="Rc.edit()">＋ 追加</button></div>
+            <div class="rc-top"><input type="search" id="rc-q" placeholder="🔍 レシピをさがす" oninput="Rc.render()"><button class="rc-add rc-add2" onclick="Rc.fromPhoto()">📷 写真から</button><button class="rc-add" onclick="Rc.edit()">＋ 追加</button></div>
             <div class="rc-chips" id="rc-chips"></div>
             <div id="rc-list"></div>
         </div>
@@ -1484,11 +1492,11 @@ const Rc = (() => {
     function ingRow(x = ['', '', '']) {
         return `<div class="rc-irow"><input class="ri-n" list="rc-dl" placeholder="例：ジン" value="${esc(x[0])}" oninput="Rc.hint(this)"><input class="ri-a" placeholder="30ml" value="${esc(x[1])}"><input class="ri-c" inputmode="numeric" placeholder="円" value="${Number(x[2]) || ''}"><button onclick="this.parentNode.nextElementSibling && this.parentNode.nextElementSibling.classList.contains('rc-hint') && this.parentNode.nextElementSibling.remove(); this.parentNode.remove()" aria-label="この材料を消す">×</button></div>`;
     }
-    function edit(id) {
-        const r = id ? all().find(x => x.id === id) : null; curId = r ? r.id : 0; photo = r ? r.img : null;
+    function edit(id, pre) {
+        const r = pre ? Object.assign({ id: 0, price: 0, img: '', g: '', m: '' }, pre) : id ? all().find(x => x.id === id) : null; curId = r && !pre ? r.id : 0; photo = r && !pre ? r.img : null;
         let pl = []; try { pl = Inv.priceList(); } catch (e) {}
-        sheet(`<div class="rc-head"><h3>${r ? 'レシピを編集' : '新しいレシピ'}</h3><button class="rc-x" onclick="Rc.close()" aria-label="閉じる">×</button></div>
-            <div class="rc-f">
+        sheet(`<div class="rc-head"><h3>${pre ? '読み取ったレシピ' : r ? 'レシピを編集' : '新しいレシピ'}</h3><button class="rc-x" onclick="Rc.close()" aria-label="閉じる">×</button></div>
+            <div class="rc-f">${pre ? `<div class="rc-note">📷 写真から読み取りました。<b>読みまちがいがあるので、確かめて直してから「保存する」</b>を押してください。</div>` : ''}
             <label>名前</label><input id="rf-n" value="${r ? esc(r.n) : ''}" placeholder="例：ジントニック">
             <div class="rc-row2"><div><label>種類</label><select id="rf-c">${CATS.map(c => `<option ${r && r.c === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
             <div><label>グラス・器</label><input id="rf-g" value="${r ? esc(r.g) : ''}" placeholder="例：タンブラー"></div></div>
@@ -1501,8 +1509,120 @@ const Rc = (() => {
             <label>お店での値段（円・なくてもOK）</label><input id="rf-p" inputmode="numeric" value="${r && r.price ? r.price : ''}" placeholder="例：700">
             </div>
             <datalist id="rc-dl">${pl.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
-            <div class="rc-acts"><button onclick="${r ? `Rc.view(${r.id})` : 'Rc.close()'}">やめる</button><button class="pri" onclick="Rc.save()">保存する</button></div>`);
-        if (!r) setTimeout(() => $('rf-n').focus(), 50);
+            ${pre && pre.raw ? `<details class="rc-raw"><summary>読み取った文字をそのまま見る</summary><pre>${esc(pre.raw)}</pre></details>` : ''}
+            <div class="rc-acts"><button onclick="${r && !pre ? `Rc.view(${r.id})` : 'Rc.close()'}">やめる</button><button class="pri" onclick="Rc.save()">保存する</button></div>`);
+        if (!r || (pre && !pre.n)) setTimeout(() => $('rf-n').focus(), 50);
+    }
+    /* ===== 写真（スクショ）からレシピを作る =====
+       文字の読み取りは、このスマホの中でする（Tesseract・無料。はじめてだけ 3MB ほど読みこむ）。
+       読み取った文から「材料」と「作り方」を見つけて、レシピの入力画面に入れる。保存は確かめてから */
+    const OCR_JS = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
+    const OCR_OPT = { workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js', corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0', langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn@1.0.0/4.0.0_best_int' };
+    let ocrFiles = [];
+    function fromPhoto() {
+        ocrFiles = [];
+        sheet(`<div class="rc-head"><h3>📷 写真からレシピを作る</h3><button class="rc-x" onclick="Rc.close()" aria-label="閉じる">×</button></div>
+            <div class="rc-f">
+            <label class="rc-ocr-drop" for="ocr-f">＋ レシピのスクショ・写真をえらぶ<small>何枚でもOK（材料と作り方が別の画面でも、まとめて読みます）</small></label>
+            <input type="file" id="ocr-f" accept="image/*" multiple style="display:none" onchange="Rc.ocrPick(this)">
+            <div class="rc-ocr-thumbs" id="ocr-th"></div>
+            <label>説明文を貼りつけてもOK（なくてもOK）</label>
+            <textarea id="ocr-t" style="min-height:90px" placeholder="インスタの説明文などをコピーして、ここに貼りつけ"></textarea>
+            <div class="rc-ocr-msg" id="ocr-msg"></div><div class="rc-ocr-bar" id="ocr-bar" hidden><i></i></div>
+            <div class="rc-acts"><button onclick="Rc.close()">やめる</button><button class="pri" id="ocr-go" onclick="Rc.ocrRun()">読み取ってレシピにする</button></div></div>`);
+    }
+    function ocrPick(inp) {
+        ocrFiles = ocrFiles.concat([...(inp.files || [])]); inp.value = '';
+        $('ocr-th').innerHTML = ocrFiles.map(f => `<img src="${URL.createObjectURL(f)}" alt="">`).join('');
+        $('ocr-msg').textContent = ocrFiles.length ? `${ocrFiles.length}枚えらびました` : '';
+    }
+    function loadOcr() {
+        if (window.Tesseract) return Promise.resolve();
+        return new Promise((ok, ng) => { const sc = document.createElement('script'); sc.src = OCR_JS; sc.onload = ok; sc.onerror = () => ng(new Error('読み取りの部品を読みこめませんでした（電波を確かめてください）')); document.head.appendChild(sc); });
+    }
+    // 読みやすいように：小さい画像は大きく、色は白黒に
+    function prepImg(f) {
+        return new Promise((ok, ng) => {
+            const img = new Image(), url = URL.createObjectURL(f);
+            img.onload = () => {
+                const sc = Math.min(2.5, Math.max(1, 1600 / img.width)), c = document.createElement('canvas');
+                c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+                const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+                const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+                for (let i = 0; i < a.length; i += 4) { const g = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; a[i] = a[i + 1] = a[i + 2] = g; }
+                x.putImageData(d, 0, 0); URL.revokeObjectURL(url); ok(c);
+            };
+            img.onerror = () => ng(new Error('この画像は読みこめませんでした')); img.src = url;
+        });
+    }
+    async function ocrRun() {
+        const pasted = $('ocr-t').value.trim();
+        if (!ocrFiles.length && !pasted) return alert('写真をえらぶか、説明文を貼りつけてください');
+        const btn = $('ocr-go'), msg = $('ocr-msg'), bar = $('ocr-bar'); btn.disabled = true;
+        let texts = [];
+        try {
+            if (ocrFiles.length) {
+                msg.textContent = '読み取りの準備中…（はじめてだけ少し時間がかかります）'; bar.hidden = false;
+                await loadOcr();
+                let cur = 0;
+                const w = await Tesseract.createWorker('jpn', 1, Object.assign({}, OCR_OPT, { logger: m => {
+                    if (m.status === 'recognizing text') { bar.firstChild.style.width = Math.round(((cur + m.progress) / ocrFiles.length) * 100) + '%'; msg.textContent = `読み取り中…（${cur + 1}/${ocrFiles.length}枚目）`; }
+                } }));
+                for (; cur < ocrFiles.length; cur++) { const c = await prepImg(ocrFiles[cur]); const r = await w.recognize(c); texts.push(r.data.text || ''); }
+                await w.terminate();
+            }
+        } catch (e) { btn.disabled = false; bar.hidden = true; msg.textContent = '⚠️ ' + (e.message || e); return; }
+        if (pasted) texts.push(pasted);
+        const raw = cleanOcr(texts.join('\n'));
+        const r = parseRecipe(raw);
+        if (!r.ing.length && !r.st) { btn.disabled = false; bar.hidden = true; msg.textContent = '⚠️ 文字がうまく読めませんでした。明るく、文字が大きく写った画像でためしてください。'; return; }
+        edit(0, Object.assign(r, { raw }));
+    }
+    // 読み取りの くせ を直す：日本語の文字のあいだの空白を消す・記号のゆれをそろえる
+    function cleanOcr(t) {
+        const J = '\u3000-\u30ff\u3400-\u9fff\uff01-\uff60々〆〜';
+        return String(t).normalize('NFKC')
+            .replace(new RegExp(`([${J}])[ \t]+(?=[${J}])`, 'g'), '$1').replace(new RegExp(`([${J}])[ \t]+(?=[${J}])`, 'g'), '$1')
+            .replace(/[ \t]+/g, ' ').replace(/[|｜]/g, '').split('\n').map(l => l.trim()).filter(l => l && !/^[^\p{L}\p{N}]{1,2}$/u.test(l)).join('\n');
+    }
+    const QTY = /((大さじ|小さじ|約|各)?\s*\d+(?:[.\/]\d+)?\s*(?:〜|~|-)?\s*\d*\s*(?:g|kg|ml|mL|cc|l|L|個|本|枚|杯|片|かけ|束|袋|缶|合|カップ|cm|切れ|房|丁|パック|粒|滴|振り|さじ)?|少々|適量|適宜|ひとつまみ|お好みで|数滴|お好み|大さじ\s*\d+(?:\/\d+)?|小さじ\s*\d+(?:\/\d+)?)\s*$/;
+    const STEP_RE = /^(?:step\s*\d+|\d{1,2}\s*[.)．、:：]|[①-⑳]|\(\d{1,2}\)|\d{1,2}(?=\s*[^\d\s%gml個本枚杯]))\s*/i;
+    function parseRecipe(t) {
+        let lines = t.split('\n').filter(l => !/^#/.test(l));
+        const hING = /^[【\[〈<◆■●▼・\s]*(材料|ざいりょう|用意するもの|Ingredients)/i, hST = /^[【\[〈<◆■●▼・\s]*(作り方|つくり方|手順|レシピ$|How to)/i, hMEMO = /^[【\[〈<◆■●▼・\s]*(ポイント|コツ|メモ|保存|注意|POINT)/i;
+        let mode = '', name = '', ing = [], steps = [], memo = [], head = [];
+        const iI = lines.findIndex(l => hING.test(l)), iS = lines.findIndex(l => hST.test(l));
+        lines.forEach((l, i) => {
+            if (hING.test(l)) { mode = 'i'; const rest = l.replace(hING, '').replace(/^[】\]〉>\s:：]*/, '').replace(/^[(（][^)）]*[)）]\s*/, ''); if (rest && QTY.test(rest)) ing.push(splitIng(rest)); return; }
+            if (hST.test(l)) { mode = 's'; return; }
+            if (hMEMO.test(l)) { mode = 'm'; const rest = l.replace(hMEMO, '').replace(/^[】\]〉>\s:：]*/, ''); if (rest) memo.push(rest); return; }
+            if (!mode) {
+                // 見出しがないとき：量のついた行は材料、番号のついた行は作り方
+                if (iI < 0 && iS < 0) { if (STEP_RE.test(l)) { mode = 's'; } else if (QTY.test(l) && l.length < 30) { ing.push(splitIng(l)); return; } else { head.push(l); return; } }
+                else { head.push(l); return; }
+            }
+            if (mode === 'i') { if (STEP_RE.test(l) && !QTY.test(l)) { mode = 's'; } else { const x = l.replace(/^[・\-*●○◎◇◆▪︎•]\s*/, ''); if (x) ing.push(splitIng(x)); return; } }
+            if (mode === 's') {
+                if (STEP_RE.test(l)) steps.push(l.replace(STEP_RE, '').trim());
+                else if (steps.length && !/[。!！]$/.test(steps[steps.length - 1]) && l.length < 40) steps[steps.length - 1] += l;
+                else steps.push(l.replace(/^[・\-*●○◎]\s*/, ''));
+                return;
+            }
+            if (mode === 'm') memo.push(l);
+        });
+        // 名前：材料より前の、短い行（「〇〇の作り方」なども）
+        const cand = head.filter(l => l.length >= 2 && l.length <= 24 && !/https?:|@|フォロー|保存|いいね|コメント|^\d+$/.test(l));
+        name = (cand.find(l => /(の作り方|レシピ)$/.test(l)) || cand[0] || '').replace(/(の作り方|レシピ)$/, '').replace(/^[【\[「『]|[】\]」』]$/g, '').trim();
+        const txt = name + ' ' + ing.map(x => x[0]).join(' ');
+        const c = /ジン|ウォッカ|ラム|テキーラ|リキュール|カクテル|カシス|ベルモット/.test(txt) ? 'カクテル' : /ハイボール|サワー|酎ハイ|チューハイ/.test(txt) ? 'ハイボール・サワー' : /ウイスキー|焼酎/.test(txt) ? 'ウイスキー・焼酎'
+            : /コーヒー|珈琲|エスプレッソ|紅茶|ティー|抹茶ラテ|ラテ/.test(txt) ? 'コーヒー・ティー' : /ジュース|ソーダ|スムージー|シロップ/.test(txt) && !/パン|卵|焼/.test(txt) ? 'ソフトドリンク' : 'フード・スイーツ';
+        return { n: name, c, ing: ing.filter(x => x[0]).slice(0, 30), st: steps.filter(Boolean).join('\n'), m: memo.join('\n') };
+    }
+    function splitIng(l) {
+        l = l.replace(/^[・\-*●○◎◇◆▪︎•]\s*/, '').replace(/[…‥\.。・]{2,}|[:：]/g, ' ').trim();
+        const m = QTY.exec(l);
+        if (m && m.index > 0) return [l.slice(0, m.index).replace(/[\s…‥.・]+$/, '').trim(), m[0].trim().replace(/\s+/g, ''), ''];
+        return [l, '', ''];
     }
     function hint(inp) {
         let pl = []; try { pl = Inv.priceList(); } catch (e) {}
@@ -1544,7 +1664,7 @@ const Rc = (() => {
         close(); render(); showToast('レシピを消しました');
     }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-    return { open, render, filter, view, edit, save, remove, close, pick, hint, ingRow, importOld };
+    return { open, render, filter, view, edit, save, remove, close, pick, hint, ingRow, importOld, fromPhoto, ocrPick, ocrRun, parseRecipe, cleanOcr };
 })();
 </script>
 <script src="https://sereness25-cyber.github.io/Cafe-Bar-Sereness/app-nav.js?v=2" defer></script>
